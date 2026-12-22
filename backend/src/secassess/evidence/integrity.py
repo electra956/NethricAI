@@ -5,6 +5,7 @@ from __future__ import annotations
 import threading
 from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import Protocol
 
 from secassess.audit.log import AuditSink
 from secassess.contracts.audit import AuditAction
@@ -43,6 +44,34 @@ class ProjectIsolationError(PermissionError):
     pass
 
 
+class BlobStore(Protocol):
+    def put(self, project_id: str, data: bytes) -> str: ...
+
+    def get(self, project_id: str, key: str) -> bytes: ...
+
+
+class EvidenceIndex(Protocol):
+    """Stores evidence metadata so it can be listed and re-verified later."""
+
+    def save(self, evidence: Evidence) -> None: ...
+
+    def get(self, project_id: str, evidence_id: str) -> Evidence | None: ...
+
+
+class InMemoryEvidenceIndex:
+    def __init__(self) -> None:
+        self._items: dict[tuple[str, str], Evidence] = {}
+        self._lock = threading.Lock()
+
+    def save(self, evidence: Evidence) -> None:
+        with self._lock:
+            self._items[(evidence.project_id, evidence.id)] = evidence
+
+    def get(self, project_id: str, evidence_id: str) -> Evidence | None:
+        with self._lock:
+            return self._items.get((project_id, evidence_id))
+
+
 class InMemoryBlobStore:
     """Content-addressed, project-namespaced blob store (object storage later)."""
 
@@ -74,13 +103,15 @@ class EvidenceRecorder:
         *,
         policy: PolicyService,
         engagements: EngagementRegistry,
-        store: InMemoryBlobStore,
+        store: BlobStore,
         audit: AuditSink,
+        index: EvidenceIndex | None = None,
     ) -> None:
         self._policy = policy
         self._engagements = engagements
         self._store = store
         self._audit = audit
+        self._index: EvidenceIndex = index if index is not None else InMemoryEvidenceIndex()
 
     def record(
         self,
@@ -118,6 +149,7 @@ class EvidenceRecorder:
             confidence=confidence,
             limitations=tuple(limitations),
         )
+        self._index.save(evidence)
         self._audit.append(
             actor=RECORDER_PRINCIPAL,
             action=AuditAction.EVIDENCE_RECORDED,
@@ -132,3 +164,16 @@ class EvidenceRecorder:
     def verify(self, evidence: Evidence) -> IntegrityResult:
         data = self._store.get(evidence.project_id, evidence.artifact.storage_ref)
         return verify_bytes(evidence.artifact, data)
+
+    def get(self, project_id: str, evidence_id: str) -> Evidence | None:
+        return self._index.get(project_id, evidence_id)
+
+    def verify_id(self, project_id: str, evidence_id: str) -> IntegrityResult | None:
+        """Re-hash stored bytes for an indexed evidence item; None if it is unknown."""
+        evidence = self._index.get(project_id, evidence_id)
+        if evidence is None:
+            return None
+        try:
+            return self.verify(evidence)
+        except (KeyError, ProjectIsolationError):
+            return IntegrityResult(False, evidence.artifact.sha256, "missing")

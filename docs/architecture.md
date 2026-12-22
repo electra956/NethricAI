@@ -158,3 +158,37 @@ sequenceDiagram
   changing contracts.
 
 Details of trust boundaries, secrets, budgets and stop rules: `security-boundaries.md`.
+
+## 6. Phase 3 additions: Recon Agent and browser workspace
+
+```
+backend/src/secassess/
+├── contracts/recon.py     ReconObservation (stable id, scope status, provenance,
+│                          evidence refs, limitations, authorized_target=False),
+│                          browser capture contracts (FormSchema has no values)
+├── recon/                 network-free: sanitize → parsers → 7 modules → scope labels
+│   ├── agent.py           ReconAgent: imports via inventory.import (policy + gate),
+│   │                      propose_followups() → agent ActionRequests needing approval
+│   └── recorder.py        evidence + observations + audit anchors; verify()
+├── browser/               driver-independent workspace: sessions, guard, capture
+├── workers/               ONLY place allowed to import playwright/socket (ADR-016)
+│   └── playwright_driver.py
+├── labs/demo_fixture.py   deterministic loopback fixture for isolated-lab tests/demo
+├── storage/recon_repositories.py  observations, evidence index, evidence blobs (0002)
+└── api/recon_routes.py    enablement, imports, observations/verify, browser sessions
+```
+
+Data flow for a browser session:
+
+```
+analyst ── request_session ──▶ ActionRequest(mapping.browser_snapshot, start URL)
+approver (≠ analyst) ── approve ──▶ ApprovalRecord bound to request digest
+analyst ── open ──▶ PolicyService.decide ──▶ signed ALLOW ──▶ ExecutionGate.execute
+                                                       └─▶ handler: fresh browser context
+Chromium request (nav, sub-resource, redirect hop, popup) ──▶ route ──▶ workspace guard
+   guard: session/TTL/idle · kill switch · cancellation · engagement status+digest+window
+          · method · parse_target · exclusions/scope · network boundary · resolved IP
+          · protective-control backoff · app-session expiry · budget  ──▶ audit
+   allowed ─▶ fetch (no native redirect following) ─▶ sanitized metadata ─▶ capture buffer
+analyst action completes ─▶ capture → records → modules → observations + evidence + anchors
+```

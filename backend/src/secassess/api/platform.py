@@ -3,18 +3,29 @@
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+import threading
+from collections.abc import Callable
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from secassess.api.auth import TokenService, hash_password
+from secassess.browser.driver import BrowserDriver
+from secassess.browser.workspace import BrowserWorkspace, WorkspaceConfig
 from secassess.contracts.common import Principal, PrincipalKind, Role
 from secassess.contracts.engagement import EngagementStatus
 from secassess.models.gateway import ModelGateway
 from secassess.policy.service import PolicyConfig
+from secassess.recon.agent import ReconAgent
+from secassess.recon.recorder import ObservationRecorder
 from secassess.registries.service import RegistryService
 from secassess.security.keys import SigningKey
 from secassess.storage.audit_sink import DatabaseAuditLog
 from secassess.storage.db import Database, create_database
+from secassess.storage.recon_repositories import (
+    DatabaseBlobStore,
+    DatabaseEvidenceIndex,
+    DatabaseObservationStore,
+)
 from secassess.storage.repositories import (
     EngagementRepository,
     ModelConfigRepository,
@@ -25,6 +36,31 @@ from secassess.storage.repositories import (
 )
 from secassess.storage.secret_vault import DatabaseSecretVault
 from secassess.wiring import Core, Keys, build_core
+
+
+def _env_flag(name: str) -> bool:
+    return os.environ.get(name, "").strip().lower() in {"1", "true", "yes"}
+
+
+def policy_config_from_env() -> PolicyConfig:
+    """Workers stay disabled unless the deployment explicitly opts in (ADR-015)."""
+    return PolicyConfig(workers_enabled=_env_flag("SECASSESS_WORKERS_ENABLED"))
+
+
+def _driver_factory_from_env() -> Callable[[], BrowserDriver] | None:
+    if os.environ.get("SECASSESS_BROWSER_DRIVER", "").strip().lower() != "playwright":
+        return None
+
+    def factory() -> BrowserDriver:
+        # Imported lazily: playwright is an optional extra confined to secassess.workers.
+        from secassess.workers.playwright_driver import PlaywrightDriver
+
+        return PlaywrightDriver(
+            headless=not _env_flag("SECASSESS_BROWSER_HEADED"),
+            egress_proxy=os.environ.get("SECASSESS_EGRESS_PROXY") or None,
+        )
+
+    return factory
 
 
 def _load_or_generate_key(identity: str, env_var: str) -> SigningKey:
@@ -49,6 +85,31 @@ class Platform:
     models: ModelConfigRepository
     registry_repo: RegistryRepository
     tasks: TaskEventRepository
+    observations: DatabaseObservationStore
+    evidence_index: DatabaseEvidenceIndex
+    recorder: ObservationRecorder
+    recon: ReconAgent
+    browser_driver_factory: Callable[[], BrowserDriver] | None = None
+    workspace_config: WorkspaceConfig | None = None
+    _workspace: BrowserWorkspace | None = None
+    _ws_lock: threading.Lock = field(default_factory=threading.Lock)
+
+    @property
+    def workspace(self) -> BrowserWorkspace | None:
+        return self._workspace
+
+    def ensure_workspace(self) -> BrowserWorkspace | None:
+        """Create the browser workspace on first use; None if no driver is configured."""
+        with self._ws_lock:
+            if self._workspace is None and self.browser_driver_factory is not None:
+                self._workspace = BrowserWorkspace(
+                    core=self.core,
+                    recorder=self.recorder,
+                    driver=self.browser_driver_factory(),
+                    vault=self.vault,
+                    config=self.workspace_config,
+                )
+            return self._workspace
 
 
 def build_platform(
@@ -58,6 +119,8 @@ def build_platform(
     create_tables: bool = True,
     root_dir: Path | None = None,
     seed_registries: bool = True,
+    browser_driver_factory: Callable[[], BrowserDriver] | None = None,
+    workspace_config: WorkspaceConfig | None = None,
 ) -> Platform:
     """Assemble the complete Phase 2 platform with durable storage and separate keys."""
     db = create_database(database_url, create_tables=create_tables)
@@ -72,7 +135,17 @@ def build_platform(
         raise ValueError("auth identity must be distinct from policy, approval and audit")
 
     audit_log = DatabaseAuditLog(db, keys.audit)
-    core = build_core(config=config or PolicyConfig(), keys=keys, audit=audit_log)
+    evidence_index = DatabaseEvidenceIndex(db)
+    core = build_core(
+        config=config or policy_config_from_env(),
+        keys=keys,
+        audit=audit_log,
+        blob_store=DatabaseBlobStore(db),
+        evidence_index=evidence_index,
+    )
+    observations = DatabaseObservationStore(db)
+    recorder = ObservationRecorder(evidence=core.evidence, store=observations, audit=audit_log)
+    recon = ReconAgent(core, recorder)
     vault = DatabaseSecretVault(db)
     model_gateway = ModelGateway(vault=vault, audit=audit_log)
     registry_repo = RegistryRepository(db)
@@ -125,6 +198,12 @@ def build_platform(
         models=models,
         registry_repo=registry_repo,
         tasks=tasks,
+        observations=observations,
+        evidence_index=evidence_index,
+        recorder=recorder,
+        recon=recon,
+        browser_driver_factory=browser_driver_factory or _driver_factory_from_env(),
+        workspace_config=workspace_config,
     )
 
 

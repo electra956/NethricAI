@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import threading
 from collections.abc import Sequence
 from datetime import UTC, datetime
@@ -11,7 +12,14 @@ from sqlalchemy import desc, select
 
 from secassess.audit.log import _hash_payload, verify_chain
 from secassess.contracts.audit import GENESIS_HASH, AuditAction, AuditEvent
-from secassess.contracts.common import Principal, PrincipalKind, new_id, sha256_hex, utcnow
+from secassess.contracts.common import (
+    Principal,
+    PrincipalKind,
+    canonical_json,
+    new_id,
+    sha256_hex,
+    utcnow,
+)
 from secassess.security.keys import SigningKey
 from secassess.security.redaction import redact_value
 
@@ -68,7 +76,9 @@ class DatabaseAuditLog:
         subject_id: str | None = None,
         details: dict[str, Any] | None = None,
     ) -> AuditEvent:
-        clean = redact_value(details or {})
+        # Normalise to JSON-safe values *before* hashing so the stored, hashed and
+        # re-verified forms are identical (e.g. datetimes become strings).
+        clean = json.loads(canonical_json(redact_value(details or {})))
         with self._lock, self._db.session() as sess:
             last = sess.execute(
                 select(AuditEventRow).order_by(desc(AuditEventRow.seq)).limit(1)

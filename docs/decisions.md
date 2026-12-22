@@ -120,3 +120,71 @@ Encrypt stored provider API keys using `cryptography.fernet.Fernet` (AES-128-CBC
 HMAC-SHA256) with a backend-controlled master key (`SECASSESS_MASTER_KEY`).
 **Consequences:** Raw secrets never leave the backend vault; API responses return masked
 hints only. Production deployments must supply persistent keys from a secret manager.
+
+### ADR-015 · 2026-12-22 · Accepted · Phase 3 scope: Recon Agent and analyst-led browser workspace
+**Decision:** Per owner Phase 3 instructions, deliver (a) a Recon Agent with seven selectable,
+network-free inventory modules (domain/subdomain, service/port, HTTP metadata, technology +
+security headers, content/endpoints, JavaScript/API references, observed WAF/rate-limit
+indicators) fed only by approved passive-source *exports*, inventory exports, scoped analyst
+observations and (isolated lab only) lab fixtures, running as `inventory.import` through the
+policy service and `ExecutionGate`; and (b) an isolated, analyst-led Playwright browser
+workspace running as `mapping.browser_snapshot` (always human-approved).
+**Not delivered:** active scanners of any kind (no DNS queries, port probes or crawlers),
+`mapping.http_fetch` handler, the egress proxy, UI panels (Phase 4).
+**Safety state:** `PolicyConfig.workers_enabled` stays `False` by default; a deployment opts
+in with `SECASSESS_WORKERS_ENABLED=true`. Capabilities still start disabled and a human admin
+enables each one (`POST /api/v1/admin/capabilities/{id}/enable`, audited), which also wires
+its handler. Enablement is in memory only, so a restart fails closed until re-enabled.
+`active_validation_enabled` remains `False`; no active-validation capability exists.
+**Discovered assets are observations:** `ReconObservation.authorized_target` is a fixed
+`False` literal and no code path turns an observation into a `ScopeTarget`.
+
+### ADR-016 · 2026-12-22 · Accepted · Playwright and socket confined to `secassess/workers/`
+**Decision:** Add `playwright` as an optional extra (`uv sync --extra browser`) and permit
+importing `playwright` and `socket` **only** under `secassess/workers/`. The workspace
+(`secassess/browser/`) and recon (`secassess/recon/`) are driver-independent and import no
+browser, socket or HTTP client. The platform imports the worker lazily, only when
+`SECASSESS_BROWSER_DRIVER=playwright`. `test_api_and_boundaries.py` enforces this.
+**Controls in the driver:** context-wide `route("**/*")` interception (navigations,
+sub-resources, popups, analyst-typed URLs); service workers blocked; downloads refused;
+WebSockets refused and recorded; background-networking Chromium features disabled; form
+capture reads attributes only (never `.value`).
+
+### ADR-017 · 2026-12-22 · Accepted · Session-scoped browser authorization with per-request re-checks
+**Decision:** Opening a browser session is one `ActionRequest` (`mapping.browser_snapshot`,
+start URL as target) that needs an approval from a different human `action_approver`; the
+gate executes the signed single-use ALLOW decision by creating a fresh browser context.
+Thereafter **every** request the browser makes is re-checked by the workspace guard before
+it leaves the browser: session status/TTL/idle TTL, kill switch, engagement and task
+cancellation, engagement status and pinned digest, engagement window, method allowlist,
+`parse_target` + exclusions + scope + network boundary, resolved-IP boundary (production),
+protective-control backoff, app-session expiry and per-request budget consumption. Each
+decision is audited (`browser.request` permitted/blocked).
+**Redirects:** Playwright does not route hops that Chromium follows natively (verified on
+this host: a natively followed 302 hop bypassed the route). The driver therefore never lets
+Chromium follow a 3xx: navigation redirects become a client-side redirect page so the next
+hop is a fresh, routed navigation; sub-resource redirects are followed hop by hop with a
+guard check per hop; method-preserving redirects of non-GET requests are refused.
+**Bounds:** session lifetime = min(approval expiry, `max_session_ttl` ≤ 8h); idle TTL;
+max sessions per engagement; max redirects and requests per analyst action.
+**Rationale:** per-navigation human approval would make analyst-led login/MFA unusable,
+while per-request deterministic re-checks preserve the scope/boundary/stop-rule guarantees.
+
+### ADR-018 · 2026-12-22 · Accepted · Stable observation ids and audit-anchored tamper evidence
+**Decision:** Observation id = `obs_` + SHA-256(project, engagement, module, kind, subject)
+so re-observation merges (sightings, union of evidence refs) instead of duplicating. Every
+write appends `observation.recorded` with the record digest to the signed audit chain;
+evidence writes already anchor their SHA-256 (`evidence.recorded`). Verification re-derives
+the digest, compares it with the stored digest **and** the latest audit anchor, re-hashes
+every referenced evidence blob and checks the evidence anchor. An attacker who rewrites a
+record and its stored digest is still caught by the anchor (unless they can also forge the
+audit chain, which is HMAC-signed by the independent audit identity).
+**Limits:** byte integrity only; not correctness, completeness or exploitability.
+
+### ADR-019 · 2026-12-22 · Accepted · Resolved-IP pre-check as interim egress control
+**Decision:** In production engagements the guard resolves hostnames (driver `resolve`) and
+denies when any address is non-global, multicast or unresolvable. **Known limitation:**
+Chromium resolves again at connect time (TOCTOU), so a fast-flux rebinding could still
+reach a private address. This is defence in depth; the egress proxy that pins the checked
+address remains on the roadmap and is required before production browser use at scale.
+Isolated-lab engagements instead require the host to be a declared `lab_host`.

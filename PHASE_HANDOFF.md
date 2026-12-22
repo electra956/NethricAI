@@ -1,79 +1,91 @@
 # Phase handoff
 
-## Current phase: 2 (Application Platform, LLM Settings & Registries): **checkpoint passed (Docker host blocker noted)**
-Date: 2026-12-22. **Stop at the Phase 2 checkpoint. Do not start Phase 3 without owner approval.**
+## Current phase: 3 (Recon Agent & Browser Workspace): **checkpoint passed** (Docker/PostgreSQL host blocker carried over)
+Date: 2026-12-22. **Stop at the Phase 3 checkpoint. Do not start Phase 4 without owner approval.**
 
 ### Verification (real output)
 | Command | Result |
 |---|---|
-| `backend\.venv\Scripts\python.exe -m pytest backend\tests` | **154 passed** (0 failed, 1 Starlette `httpx2` warning) |
-| `backend\.venv\Scripts\python.exe -m mypy --config-file backend\pyproject.toml backend\src` | `Success: no issues found in 48 source files` |
-| `uv --directory backend run ruff check src tests` | `All checks passed!` |
-| `npm --prefix frontend run build` (`tsc -b && vite build`) | `dist/assets/index-CS153E1M.js` — **0 errors** |
+| `backend\.venv\Scripts\python.exe -m pytest -o addopts="" -q -p no:warnings` | **200 passed** (154 Phase 1–2 + 45 Phase 3 + 1 new boundary test) |
+| `backend\.venv\Scripts\python.exe -m mypy --config-file backend\pyproject.toml backend\src` | `Success: no issues found in 69 source files` |
+| `uv run --no-sync ruff check src tests scripts` (in `backend/`) | `All checks passed!` |
+| `alembic upgrade head` / `downgrade 0001_initial_phase2` (SQLite) | `0002_phase3_recon` creates/drops its 3 tables |
+| `backend\.venv\Scripts\python.exe backend\scripts\phase3_demo.py` | real Chromium: import ok, login+MFA, open redirect blocked, 429 backoff, 69 observations, integrity ok |
 
-Phase 1 verification retained: all 148 Phase 1 tests continue to pass unchanged
-(with `test_api_and_boundaries.py` updated per ADR-012 to permit `httpx` solely inside
-`secassess/models/` and test read-only mode via `create_app(core=build_core())`).
+Playwright acceptance tests ran against **real Chromium** (Playwright 1.66.1, headless
+shell 161.0.8219.4). Criteria C1–C18 are mapped to evidence in `docs/acceptance/phase-3.md`.
 
-Acceptance criteria B1–B13 are mapped to evidence in `docs/acceptance/phase-2.md`.
+### Delivered in Phase 3
+- **ADRs 015–019** (`docs/decisions.md`): Phase 3 scope and safety state; Playwright/socket
+  confined to `secassess/workers/`; session-scoped browser authorization with per-request
+  re-checks; stable observation ids with audit-anchored tamper evidence; resolved-IP
+  pre-check as interim egress control.
+- **Recon Agent** (`secassess/recon/`): 7 selectable network-free modules (domain/subdomain,
+  service/port, HTTP metadata, technology + security headers, content/endpoints, JS/API
+  references, WAF/rate-limit indicators); import formats `records_json`, `lines`,
+  `services_csv`, `har`. Inputs: approved passive-source exports, inventory exports, analyst
+  observations, and lab fixtures (isolated lab only). Imports run as `inventory.import` via
+  policy and the gate. Staged input is re-hashed in the handler, and cancellation persists
+  nothing. `propose_followups` emits agent `ActionRequest`s that always need approval.
+- **Observations** (`contracts/recon.py`): stable ids, provenance (decision, task,
+  capability, tool + version, source digest), scope status, confidence, evidence refs,
+  limitations, `authorized_target=False`, `trust="untrusted"`.
+- **Browser workspace** (`secassess/browser/`, `secassess/workers/playwright_driver.py`):
+  human-approved session open, one fresh context per session/test role, and a per-request
+  guard. Every redirect hop is re-checked; the driver never lets Chromium follow a 3xx
+  natively, because natively followed hops bypass Playwright routing (verified). The
+  workspace blocks WebSockets, service workers and downloads, respects 429/WAF backoff,
+  enforces the per-request budget, and resolves IPs in production. Expiry covers TTL, idle
+  TTL, approval expiry and app-session expiry detection. Contexts close on
+  logout/cancel/kill switch. Credentials go through `SecretRef`. Capture is
+  schema/metadata only.
+- **Evidence & persistence**: `EvidenceRecorder` gains pluggable `BlobStore` and
+  `EvidenceIndex`. DB implementations are in `storage/recon_repositories.py`, plus Alembic
+  `0002_phase3_recon`. `ObservationRecorder.verify` checks the record digest, audit anchor,
+  evidence anchor and blob bytes.
+- **API** (`api/recon_routes.py`): admin capability enablement (wires handlers; audited),
+  recon modules/imports/observations/verify/evidence, and browser credentials (vault),
+  session requests/approve/open, navigate/fill/click/snapshot/authenticated/logout.
+- **Lab fixture & demo**: `secassess/labs/demo_fixture.py` (login + MFA, two roles, JSON
+  API, JS refs, open redirect, excluded `/admin`, 429, WAF block, WebSocket page) and
+  `backend/scripts/phase3_demo.py` (`--manual` = headed, analyst drives the browser).
 
-### Delivered in Phase 2
-- **ADRs (`docs/decisions.md`)**: ADR-011 (Phase 2 scope), ADR-012 (`httpx` scoped to
-  `secassess/models/` only), ADR-013 (PostgreSQL primary + SQLite local/test parity),
-  ADR-014 (HMAC sessions + Fernet-encrypted backend secret vault).
-- **Persistence & Migrations (`backend/src/secassess/storage/`, `backend/alembic/`)**:
-  SQLAlchemy 2.x models & repositories with `project_id` isolation, durable hash-chained
-  `DatabaseAuditLog`, Fernet-encrypted `DatabaseSecretVault`, and Alembic migration
-  `0001_initial_phase2` (tested via `alembic upgrade head`).
-- **Model Gateway (`backend/src/secassess/models/`)**:
-  Provider-agnostic gateway enforcing `external_processing_allowed` and `PromptEnvelope`
-  trust separation; deterministic `MockModelProvider` (plus `mock-fail-auth`,
-  `mock-fail-timeout`, `mock-fail-rate-limit`); verified adapters via `httpx.MockTransport`
-  for OpenAI, Anthropic, Gemini (`x-goog-api-key` header only), Azure OpenAI,
-  OpenAI-compatible, and local Ollama.
-- **Prompts, Skills & Versioned Registries (`prompts/`, `skills/`, `backend/src/secassess/registries/`)**:
-  Reviewed `global_system.md`, `recon_agent_system.md`, and `SKILL.md` files for
-  `inventory`, `feature-mapping`, and `evidence-review`. Versioned Prompt, Skill,
-  Tool (read-only mirror of disabled governance `CapabilityRegistry`), and Agent
-  registries with RBAC enforcement and audited denials.
-- **Auth, Isolation & FastAPI Platform (`backend/src/secassess/api/`)**:
-  `scrypt` password hashing, HMAC-signed expiring sessions (`svc.auth` distinct key),
-  first-user bootstrap admin, per-project RBAC (`404` on cross-project access),
-  New Assessment wizard validation (reject-don't-normalise URLs, network boundaries,
-  finite budgets), model config & test endpoints (masked hints only), backend-driven
-  `tasks`/`task_events` (REST + SSE stream), `/health` + `/health/ready`, and redacted
-  error responses.
-- **React/TypeScript Dashboard (`frontend/`)**:
-  Vite + React 18 + TypeScript + Tailwind UI with Auth/Setup, Overview, Projects,
-  4-step New Assessment Wizard, Model Settings (write-only key input + Test Model),
-  Registries explorer, and Events & Audit chain viewer.
-- **Docker Compose Dev Startup**:
-  `docker-compose.yml` (`postgres` on internal-only network using `pgvector/pgvector:pg16`,
-  `backend`, `frontend`), `backend/Dockerfile`, `frontend/Dockerfile`, `infra/nginx.conf`,
-  and `.env.example`.
+### Changes to earlier-phase code (all additive or bug fixes; no control weakened)
+- `storage/audit_sink.py`: details are normalised to JSON-safe values **before** hashing.
+  This fixed a latent Phase 1/2 bug: `ApprovalService` audit details contained a raw
+  `datetime`, which crashed the durable audit log on the first approval. `approvals.py`
+  now writes `expires_at` as ISO text.
+- `tests/test_api_and_boundaries.py`: `playwright`/`socket` moved from "forbidden
+  everywhere" to "forbidden outside `secassess/workers/`" per ADR-016. A new test asserts
+  workers are only imported lazily and that recon/browser never depend on api/storage.
+- `policy/scope.py`: added public `host_matches` (no behaviour change).
+  `contracts/audit.py`: new audit actions.
 
-### Shipped safety state (unchanged from Phase 1)
-- `PolicyConfig.workers_enabled = False`: execution tasks remain `blocked`.
-- `PolicyConfig.active_validation_enabled = False`: zero active-validation capabilities.
-- All catalogued capabilities start `disabled`; no handlers registered.
-- Raw API keys are encrypted at rest and never returned in API responses, errors, events,
-  or audit logs.
+### Shipped safety state
+- `PolicyConfig.workers_enabled = False` by default; opt in with `SECASSESS_WORKERS_ENABLED=true`.
+- `PolicyConfig.active_validation_enabled = False`; no active-validation capability exists.
+- All capabilities start disabled; an admin enables each via the API (not persisted:
+  restart fails closed).
+- The browser driver is off unless `SECASSESS_BROWSER_DRIVER=playwright`.
 
 ### Open items / blockers
-1. **Docker & PostgreSQL not installed** on this workstation, so `docker compose up --build`
-   and live PostgreSQL runtime checks could not be executed here. All migrations and SQLAlchemy
-   models use portable types and are tested against SQLite.
-2. **uv trampoline path notice**: after moving the repo directory from `Security_tool` to
-   `NethricAI`, `uv run pytest`/`mypy` hit `uv trampoline failed to canonicalize script path`.
-   Invoking `backend\.venv\Scripts\python.exe -m pytest` / `-m mypy` works cleanly; recreating
-   `.venv` resolves the trampoline warning.
-3. **Missing original source documents** carried forward from Phase 1 (ADR-001).
-4. Starlette `TestClient` `httpx2` deprecation warning (tests only).
-5. Production deployments must supply persistent `SECASSESS_*_KEY`, `SECASSESS_MASTER_KEY`,
-   and PostgreSQL credentials from a secret manager (ephemeral keys are dev/test only).
+1. **Docker & PostgreSQL not installed** on this workstation (carried over). Phase 3
+   tables use portable types and are tested on SQLite only. `backend/Dockerfile` does
+   not install the `browser` extra or Chromium yet.
+2. **Egress proxy not delivered.** The resolved-IP check is TOCTOU-limited (ADR-019). A
+   pinned-IP egress proxy with per-host rate limits is required before production
+   browser use at scale.
+3. **`mapping.http_fetch` has no handler** (enable endpoint returns 409 for it).
+4. **No UI** for recon/browser yet; the workspace is driven via API, the demo script, or
+   headed mode. In headed mode, page *forms* are captured on analyst actions/snapshots;
+   requests are always captured and audited.
+5. Browser sessions, pending session requests and capability enablement are in memory
+   (lost on restart by design). Audit anchors scan the full chain on verify (O(n)).
+6. Carried over: uv trampoline path notice (use `.venv\Scripts\python.exe -m ...`),
+   missing original source documents (ADR-001), Starlette `httpx2` deprecation warning.
 
-### Next phase (3), once approved
-Controlled workers (egress proxy with resolved-IP boundary and per-host rate limits),
-`inventory.import` and `mapping.http_fetch` handlers, sandboxed Playwright
-`mapping.browser_snapshot`, live PostgreSQL/Docker verification, and evidence capture
-pipeline.
+### Next phase (4), once approved
+Per `docs/roadmap.md`: LangGraph planner proposing `ActionRequest`s from observations
+(via `ReconAgent.propose_followups` semantics), prompt review workflow, redacted opt-in
+tracing, React UI for approvals, evidence, browser sessions and the mapping graph. Also
+schedule the egress proxy and live PostgreSQL/Docker verification.

@@ -76,6 +76,11 @@ def _host_matches(rule: ScopeTarget, host: str) -> bool:
     return host == rule.host or (rule.include_subdomains and host.endswith("." + rule.host))
 
 
+def host_matches(rule: ScopeTarget, host: str) -> bool:
+    """Public host-only match, used to classify host-level inventory observations."""
+    return _host_matches(rule, host)
+
+
 def _path_matches(prefix: str, path: str) -> bool:
     if prefix == "/" or path == prefix:
         return True

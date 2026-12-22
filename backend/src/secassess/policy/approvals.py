@@ -75,7 +75,10 @@ class ApprovalService:
             outcome="granted",
             engagement_id=request.engagement_id,
             subject_id=request.request_id,
-            details={"approval_id": record.approval_id, "expires_at": record.expires_at},
+            details={
+                "approval_id": record.approval_id,
+                "expires_at": record.expires_at.isoformat(),
+            },
         )
         return record
 

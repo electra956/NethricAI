@@ -48,24 +48,45 @@ def _package_imports(pkg: str) -> set[str]:
 
 def test_no_shell_or_raw_network_tooling_outside_models() -> None:
     # Per ADR-012, httpx is allowed exclusively inside secassess/models/ adapters.
+    # Per ADR-016, playwright and socket are allowed exclusively inside secassess/workers/.
     always_forbidden = {
         "subprocess",
-        "socket",
         "requests",
         "urllib.request",
         "pty",
         "asyncio.subprocess",
         "paramiko",
-        "playwright",
     }
+    worker_only = {"playwright", "socket"}
     for p in SRC.rglob("*.py"):
         rel = p.relative_to(SRC)
         imports = _imports(p)
         bad = {m for m in imports if m in always_forbidden or m.split(".")[0] in always_forbidden}
         assert not bad, f"{rel} imports {bad}"
+        if rel.parts[0] != "workers":
+            wbad = {m for m in imports if m.split(".")[0] in worker_only}
+            assert not wbad, f"{rel} imports {wbad} outside secassess/workers/"
         if rel.parts[0] != "models":
             http_bad = {m for m in imports if m == "httpx" or m.startswith("httpx.")}
             assert not http_bad, f"{rel} must not import httpx outside secassess/models/"
+
+
+def test_workers_only_imported_lazily_by_composition_root() -> None:
+    # Recon modules and the browser workspace are driver-independent; nothing imports the
+    # Playwright worker at module level (the platform imports it lazily when configured).
+    for p in SRC.rglob("*.py"):
+        rel = p.relative_to(SRC)
+        if rel.parts[0] == "workers":
+            continue
+        tree = ast.parse(p.read_text(encoding="utf-8"))
+        top = [n for n in tree.body if isinstance(n, ast.Import | ast.ImportFrom)]
+        mods = {getattr(n, "module", None) or "" for n in top} | {
+            a.name for n in top if isinstance(n, ast.Import) for a in n.names
+        }
+        assert not any(m.startswith("secassess.workers") for m in mods), rel
+    for pkg in ("recon", "browser"):
+        deps = _package_imports(pkg)
+        assert not any(m.startswith(("secassess.api", "secassess.storage")) for m in deps), pkg
 
 
 def test_contracts_depend_on_nothing_internal() -> None:

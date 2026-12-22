@@ -38,6 +38,13 @@ class AuditAction(StrEnum):
     REGISTRY_REVIEWED = "registry.reviewed"
     REGISTRY_DENIED = "registry.denied"
     TASK_EVENT = "task.event"
+    # Phase 3: recon and browser workspace.
+    CAPABILITY_ENABLED = "capability.enabled"
+    RECON_IMPORT = "recon.import"
+    OBSERVATION_RECORDED = "observation.recorded"
+    BROWSER_SESSION = "browser.session"
+    BROWSER_REQUEST = "browser.request"
+    PROTECTIVE_CONTROL = "protective_control.observed"
 
 
 class AuditEvent(FrozenModel):

@@ -6,7 +6,12 @@ from dataclasses import dataclass
 
 from secassess.audit.log import AuditSink, InMemoryAuditLog
 from secassess.contracts.capability import Capability
-from secassess.evidence.integrity import EvidenceRecorder, InMemoryBlobStore
+from secassess.evidence.integrity import (
+    BlobStore,
+    EvidenceIndex,
+    EvidenceRecorder,
+    InMemoryBlobStore,
+)
 from secassess.execution.gate import ExecutionGate
 from secassess.policy.approvals import ApprovalService
 from secassess.policy.budgets import BudgetLedger, CancellationRegistry
@@ -56,6 +61,8 @@ def build_core(
     keys: Keys | None = None,
     catalog: tuple[Capability, ...] = DEFAULT_CATALOG,
     audit: AuditSink | None = None,
+    blob_store: BlobStore | None = None,
+    evidence_index: EvidenceIndex | None = None,
 ) -> Core:
     config = config or PolicyConfig()
     keys = keys or Keys.ephemeral()
@@ -86,7 +93,11 @@ def build_core(
         audit=audit_sink,
     )
     evidence = EvidenceRecorder(
-        policy=policy, engagements=engagements, store=InMemoryBlobStore(), audit=audit_sink
+        policy=policy,
+        engagements=engagements,
+        store=blob_store if blob_store is not None else InMemoryBlobStore(),
+        audit=audit_sink,
+        index=evidence_index,
     )
     return Core(
         config, audit_sink, engagements, capabilities, approvals, budgets, cancellation,

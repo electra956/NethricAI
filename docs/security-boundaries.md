@@ -34,9 +34,27 @@
 - Handler output is `UntrustedContent`. Handler exceptions become `FAILED` with only
   the exception *type* recorded, so messages that may contain secrets never reach the
   result.
-- Network-capable handlers will reach targets only through the egress proxy (Phase 3).
-  The proxy re-checks the resolved IP against the same boundary rules, which defends
-  against DNS rebinding.
+- Network-capable handlers will reach targets only through the egress proxy (still
+  pending). Until then the browser guard pre-checks resolved IPs in production (ADR-019;
+  TOCTOU-limited defence in depth).
+
+### 1.4 Recon and browser-workspace boundary (Phase 3)
+- Recon modules are pure functions over imported records. They never resolve DNS, probe
+  ports or send requests. Imports run as `inventory.import` through policy and the gate.
+- Observations are untrusted data with `authorized_target=False`. Scope status is a
+  label. Only a new, human-approved engagement version widens scope.
+- A browser session is opened by a gate-executed, human-approved `mapping.browser_snapshot`
+  decision (ADR-017). Every browser request is re-checked by the guard and audited,
+  including each redirect hop, sub-resource, popup and analyst-typed URL. WebSockets,
+  service workers and downloads are refused.
+- Capture is minimal: sanitized URL (no credentials, fragment or query values), response
+  status and allowlisted header values, cookie names and flags only, and form schema only.
+  No field values, request header values, cookie values or storage state are captured.
+- Secrets typed into the browser come from `SecretRef` handles that the project-bound
+  vault resolves, or from transient analyst input. They are never logged or stored.
+- Each session/test role gets a fresh context. Contexts close on logout, expiry,
+  cancellation, kill switch, engagement suspension and shutdown. Sessions do not survive
+  a restart.
 
 ## 2. Data and secret boundaries
 
@@ -77,6 +95,10 @@ Each must be `> 0` and at or below a hard ceiling (`MAX_*_CEILING`). There is no
 | Decision expired / replayed / forged / unbound | Gate refuses with `DENIED` |
 | No handler for an allowed capability | `BLOCKED`: needs human attention, no fallback |
 | Policy evaluation error | `DENY(internal_error)`, still audited |
+| Browser session TTL / idle TTL / approval expiry reached | Guard blocks; context closed; `SessionStatus.EXPIRED` |
+| Application session expired (401/419/440 or bounced to login) | `AuthState.EXPIRED`: analyst may only head to login/MFA/logout paths until they re-attest |
+| 429 / WAF block observed | Host backoff (≥60s, ≤1h, honours `Retry-After`): requests blocked and audited, never retried around |
+| Guard/driver fault | Request aborted (deny) |
 
 Workflows (Phase 2+) must treat every terminal failure state as final for that request.
 Retrying needs a **new** request and a new decision. Repeated denials for the same plan

@@ -35,6 +35,7 @@ from secassess.api.auth import (
     verify_password,
 )
 from secassess.api.platform import Platform, build_platform
+from secassess.api.recon_routes import register_recon_routes
 from secassess.api.schemas import (
     AddProjectMemberRequest,
     AuthResponse,
@@ -1171,6 +1172,9 @@ def create_app(core: Core | None = None, platform: Platform | None = None) -> Fa
             "integrity_note": "Hash chain verifies log tamper-evidence only, not event truth.",
             "events": [e.model_dump(mode="json") for e in reversed(events)],
         }
+
+    # Phase 3: capability enablement, Recon Agent and analyst-led browser workspace.
+    register_recon_routes(app, plat, current_user, require_project)
 
     return app
 
