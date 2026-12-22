@@ -9,12 +9,13 @@ from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 
 from secassess.api.app import create_app
+from secassess.wiring import build_core
 
 SRC = Path(__file__).resolve().parents[1] / "src" / "secassess"
 
 
 def test_health_and_status_report_disabled() -> None:
-    client = TestClient(create_app())
+    client = TestClient(create_app(core=build_core()))
     assert client.get("/health").json() == {"status": "ok"}
     body = client.get("/api/v1/policy/status").json()
     assert body["workers_enabled"] is False
@@ -23,7 +24,7 @@ def test_health_and_status_report_disabled() -> None:
 
 
 def test_api_is_read_only() -> None:
-    app = create_app()
+    app = create_app(core=build_core())
     methods = {m for r in app.routes if isinstance(r, APIRoute) for m in r.methods}
     assert methods <= {"GET", "HEAD"}
 
@@ -45,12 +46,26 @@ def _package_imports(pkg: str) -> set[str]:
     return out
 
 
-def test_no_shell_or_raw_network_tooling_in_phase1() -> None:
-    forbidden = {"subprocess", "socket", "requests", "httpx", "urllib.request", "pty",
-                 "asyncio.subprocess", "paramiko", "playwright"}
+def test_no_shell_or_raw_network_tooling_outside_models() -> None:
+    # Per ADR-012, httpx is allowed exclusively inside secassess/models/ adapters.
+    always_forbidden = {
+        "subprocess",
+        "socket",
+        "requests",
+        "urllib.request",
+        "pty",
+        "asyncio.subprocess",
+        "paramiko",
+        "playwright",
+    }
     for p in SRC.rglob("*.py"):
-        bad = {m for m in _imports(p) if m in forbidden or m.split(".")[0] in forbidden}
-        assert not bad, f"{p.relative_to(SRC)} imports {bad}"
+        rel = p.relative_to(SRC)
+        imports = _imports(p)
+        bad = {m for m in imports if m in always_forbidden or m.split(".")[0] in always_forbidden}
+        assert not bad, f"{rel} imports {bad}"
+        if rel.parts[0] != "models":
+            http_bad = {m for m in imports if m == "httpx" or m.startswith("httpx.")}
+            assert not http_bad, f"{rel} must not import httpx outside secassess/models/"
 
 
 def test_contracts_depend_on_nothing_internal() -> None:

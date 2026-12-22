@@ -1,71 +1,79 @@
 # Phase handoff
 
-## Current phase: 1 (Architecture & Security Foundations): **checkpoint passed**
-Date: 2026-12-22. **Do not start Phase 2 without owner approval of this handoff.**
+## Current phase: 2 (Application Platform, LLM Settings & Registries): **checkpoint passed (Docker host blocker noted)**
+Date: 2026-12-22. **Stop at the Phase 2 checkpoint. Do not start Phase 3 without owner approval.**
 
-### Verification (real output, run from `backend/`)
+### Verification (real output)
 | Command | Result |
 |---|---|
-| `uv run pytest` | **148 passed** (0 failed) |
-| `uv run mypy` (strict, pydantic plugin) | `Success: no issues found in 33 source files` |
-| `uv run ruff check src tests` | `All checks passed!` |
+| `backend\.venv\Scripts\python.exe -m pytest backend\tests` | **154 passed** (0 failed, 1 Starlette `httpx2` warning) |
+| `backend\.venv\Scripts\python.exe -m mypy --config-file backend\pyproject.toml backend\src` | `Success: no issues found in 48 source files` |
+| `uv --directory backend run ruff check src tests` | `All checks passed!` |
+| `npm --prefix frontend run build` (`tsc -b && vite build`) | `dist/assets/index-CS153E1M.js` — **0 errors** |
 
-Tests by file: `test_scope.py` 52 · `test_policy_negative.py` 32 · `test_contracts.py` 19 ·
-`test_execution_gate.py` 18 · `test_redaction_boundary.py` 15 · `test_audit_evidence.py` 7 ·
-`test_api_and_boundaries.py` 5.
+Phase 1 verification retained: all 148 Phase 1 tests continue to pass unchanged
+(with `test_api_and_boundaries.py` updated per ADR-012 to permit `httpx` solely inside
+`secassess/models/` and test read-only mode via `create_app(core=build_core())`).
 
-Acceptance criteria A1–A13 are mapped to evidence in `docs/acceptance/phase-1.md`.
+Acceptance criteria B1–B13 are mapped to evidence in `docs/acceptance/phase-2.md`.
 
-### Delivered
-- `CLAUDE.md` permanent contract (scope, agentic limits, deterministic enforcement, trust,
-  data/secrets, evidence, engineering rules).
-- Docs: architecture and boundaries with component and data-flow diagrams, security
-  boundaries (trust zones, secrets, budgets, stop rules, failure states), STRIDE threat
-  model mapped to tests, ADR-001 to ADR-010, roadmap, Phase 1 acceptance criteria.
-- `backend/` (`secassess`, Python 3.12, uv-locked):
-  - `contracts/`: Project, ApprovedEngagement (+scope, budget, data handling), Capability,
-    Task (+state machine), ActionRequest, ApprovalRecord, AuthorizationDecision,
-    Observation/UntrustedContent, Evidence/Provenance, Review, Finding and AuditEvent.
-  - `policy/`: default-deny `PolicyService` with signed decisions, engagement/capability
-    registries, digest-bound human approvals, budgets, cancellation/kill switch, strict
-    scope and network-boundary checks, and a capability catalog (all disabled).
-  - `execution/gate.py`: the only path to a handler. It verifies signature, binding, expiry,
-    single use, stop rules, engagement status and budget.
-  - `audit/`: hash-chained log signed by a separate audit identity, with redacted details.
-  - `evidence/`: SHA-256 byte integrity, provenance bound to an allow decision, and
-    project-namespaced blobs.
-  - `security/`: separate signing keys, redaction, SecretRef vault, and the prompt
-    boundary (reviewed prompts, fenced untrusted data).
-  - `api/`: read-only FastAPI (`/health`, `/api/v1/policy/status`).
-- Boundary READMEs: `frontend/`, `prompts/`, `skills/`, `knowledge/`, `infra/`.
+### Delivered in Phase 2
+- **ADRs (`docs/decisions.md`)**: ADR-011 (Phase 2 scope), ADR-012 (`httpx` scoped to
+  `secassess/models/` only), ADR-013 (PostgreSQL primary + SQLite local/test parity),
+  ADR-014 (HMAC sessions + Fernet-encrypted backend secret vault).
+- **Persistence & Migrations (`backend/src/secassess/storage/`, `backend/alembic/`)**:
+  SQLAlchemy 2.x models & repositories with `project_id` isolation, durable hash-chained
+  `DatabaseAuditLog`, Fernet-encrypted `DatabaseSecretVault`, and Alembic migration
+  `0001_initial_phase2` (tested via `alembic upgrade head`).
+- **Model Gateway (`backend/src/secassess/models/`)**:
+  Provider-agnostic gateway enforcing `external_processing_allowed` and `PromptEnvelope`
+  trust separation; deterministic `MockModelProvider` (plus `mock-fail-auth`,
+  `mock-fail-timeout`, `mock-fail-rate-limit`); verified adapters via `httpx.MockTransport`
+  for OpenAI, Anthropic, Gemini (`x-goog-api-key` header only), Azure OpenAI,
+  OpenAI-compatible, and local Ollama.
+- **Prompts, Skills & Versioned Registries (`prompts/`, `skills/`, `backend/src/secassess/registries/`)**:
+  Reviewed `global_system.md`, `recon_agent_system.md`, and `SKILL.md` files for
+  `inventory`, `feature-mapping`, and `evidence-review`. Versioned Prompt, Skill,
+  Tool (read-only mirror of disabled governance `CapabilityRegistry`), and Agent
+  registries with RBAC enforcement and audited denials.
+- **Auth, Isolation & FastAPI Platform (`backend/src/secassess/api/`)**:
+  `scrypt` password hashing, HMAC-signed expiring sessions (`svc.auth` distinct key),
+  first-user bootstrap admin, per-project RBAC (`404` on cross-project access),
+  New Assessment wizard validation (reject-don't-normalise URLs, network boundaries,
+  finite budgets), model config & test endpoints (masked hints only), backend-driven
+  `tasks`/`task_events` (REST + SSE stream), `/health` + `/health/ready`, and redacted
+  error responses.
+- **React/TypeScript Dashboard (`frontend/`)**:
+  Vite + React 18 + TypeScript + Tailwind UI with Auth/Setup, Overview, Projects,
+  4-step New Assessment Wizard, Model Settings (write-only key input + Test Model),
+  Registries explorer, and Events & Audit chain viewer.
+- **Docker Compose Dev Startup**:
+  `docker-compose.yml` (`postgres` on internal-only network using `pgvector/pgvector:pg16`,
+  `backend`, `frontend`), `backend/Dockerfile`, `frontend/Dockerfile`, `infra/nginx.conf`,
+  and `.env.example`.
 
-### Shipped safety state
-- `PolicyConfig.workers_enabled = False`: every decision denies with `workers_disabled`.
-- No capability enabled, no handler registered, no active-validation capability declared,
-  and the API has GET routes only.
-- No code imports subprocess, socket, requests, httpx, urllib.request, pty or playwright
-  (enforced by a test).
-
-### Bug found and fixed during Phase 1
-`PolicyService.decide` looked up the engagement a second time (for the audit record)
-outside its fail-closed `try`. A registry fault would have raised instead of returning an
-audited `DENY`. It is now guarded and covered by `test_evaluation_fault_is_deny`.
+### Shipped safety state (unchanged from Phase 1)
+- `PolicyConfig.workers_enabled = False`: execution tasks remain `blocked`.
+- `PolicyConfig.active_validation_enabled = False`: zero active-validation capabilities.
+- All catalogued capabilities start `disabled`; no handlers registered.
+- Raw API keys are encrypted at rest and never returned in API responses, errors, events,
+  or audit logs.
 
 ### Open items / blockers
-1. **Missing source documents.** The "permanent contract" and "Version 3 technical
-   reference" named in the prompt pack were not in the repository. CLAUDE.md was built
-   from the requirement list in the prompt (ADR-001). Owner: supply them so they can be
-   reconciled.
-2. **Docker is not installed** on this machine, so Docker Compose (Phase 2) cannot be
-   verified here.
-3. Starlette warns that `TestClient` over `httpx` is deprecated in favour of `httpx2`.
-   This affects tests only. Revisit when upgrading dependencies.
-4. Before the gate is split into its own service, move it to asymmetric decision
-   signatures (ADR-004).
-5. The repository is `git init`-ed but nothing is committed yet. Awaiting owner review.
+1. **Docker & PostgreSQL not installed** on this workstation, so `docker compose up --build`
+   and live PostgreSQL runtime checks could not be executed here. All migrations and SQLAlchemy
+   models use portable types and are tested against SQLite.
+2. **uv trampoline path notice**: after moving the repo directory from `Security_tool` to
+   `NethricAI`, `uv run pytest`/`mypy` hit `uv trampoline failed to canonicalize script path`.
+   Invoking `backend\.venv\Scripts\python.exe -m pytest` / `-m mypy` works cleanly; recreating
+   `.venv` resolves the trampoline warning.
+3. **Missing original source documents** carried forward from Phase 1 (ADR-001).
+4. Starlette `TestClient` `httpx2` deprecation warning (tests only).
+5. Production deployments must supply persistent `SECASSESS_*_KEY`, `SECASSESS_MASTER_KEY`,
+   and PostgreSQL credentials from a secret manager (ephemeral keys are dev/test only).
 
-### Next phase (2), once approved
-Persistence (PostgreSQL + Alembic) behind the existing interfaces, durable audit with an
-anchored head, OIDC authentication and per-project RBAC, secret manager integration, a
-write API for projects, engagements and approvals, a Typer CLI, Docker Compose and
-pip-audit. Workers stay disabled through Phase 2.
+### Next phase (3), once approved
+Controlled workers (egress proxy with resolved-IP boundary and per-host rate limits),
+`inventory.import` and `mapping.http_fetch` handlers, sandboxed Playwright
+`mapping.browser_snapshot`, live PostgreSQL/Docker verification, and evidence capture
+pipeline.

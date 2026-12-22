@@ -79,7 +79,44 @@ shipped config denies even a perfect request.
 implementations (PostgreSQL, Alembic migrations) come in Phase 2 behind the same
 interfaces.
 
-### ADR-010 · 2026-12-22 · Proposed · Frontend scaffold deferred to Phase 4
+### ADR-010 · 2026-12-22 · Superseded by ADR-011 · Frontend scaffold deferred to Phase 4
 **Decision:** `frontend/` holds only its boundary README in Phase 1.
 **Rationale:** No API surface for the UI to consume yet. Scaffolding it now would add
 unverified dependencies.
+
+### ADR-011 · 2026-12-22 · Accepted · Phase 2 application platform scope
+**Decision:** Per owner Phase 2 instructions, Phase 2 delivers the React/TypeScript
+dashboard (superseding ADR-010), FastAPI write API with auth and project isolation,
+PostgreSQL + Alembic persistence, Model Gateway with encrypted secret storage and a
+deterministic mock provider, versioned Prompt/Skill/Tool/Agent registries (with initial
+reviewed prompts and `SKILL.md` files), backend-driven task/status events, and Docker
+Compose development startup.
+**Safety state unchanged:** `PolicyConfig.workers_enabled=False`,
+`PolicyConfig.active_validation_enabled=False`, and no capability handlers are registered.
+Target scanning, browsing and active validation remain deferred to later phases.
+
+### ADR-012 · 2026-12-22 · Accepted · Scoped httpx usage for Model Gateway adapters only
+**Decision:** Move `httpx` to runtime dependencies and permit importing it **exclusively**
+under `secassess/models/`. All other packages (`contracts`, `policy`, `security`, `audit`,
+`execution`, `api`, `storage`, `registries`) remain prohibited from importing raw HTTP,
+socket, subprocess or browser modules.
+**Controls:** Model adapters use explicit timeouts, disable redirects, enforce
+`DataHandling.external_processing_allowed` for external providers, never place API keys
+in URLs, and redact all error details before returning or logging.
+
+### ADR-013 · 2026-12-22 · Accepted · PostgreSQL primary with SQLite local/test parity
+**Decision:** Use SQLAlchemy 2.x with Alembic migrations targeting PostgreSQL
+(`psycopg[binary]`) in Docker Compose and production. All column types remain portable so
+automated tests and local non-Docker development can run against SQLite when PostgreSQL
+is unavailable.
+**Consequences:** Live PostgreSQL/Docker verification remains pending until Docker or
+PostgreSQL is installed in the development environment (tracked in `PHASE_HANDOFF.md`).
+
+### ADR-014 · 2026-12-22 · Accepted · Built-in HMAC sessions and Fernet secret vault
+**Decision:** Authenticate human users in Phase 2 using per-user salted `scrypt` password
+hashes and HMAC-SHA256 signed expiring bearer/cookie session tokens (derived from a
+dedicated `svc.auth` signing key), with pluggable principal resolution for future OIDC.
+Encrypt stored provider API keys using `cryptography.fernet.Fernet` (AES-128-CBC +
+HMAC-SHA256) with a backend-controlled master key (`SECASSESS_MASTER_KEY`).
+**Consequences:** Raw secrets never leave the backend vault; API responses return masked
+hints only. Production deployments must supply persistent keys from a secret manager.

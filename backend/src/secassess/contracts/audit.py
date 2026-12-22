@@ -27,6 +27,17 @@ class AuditAction(StrEnum):
     KILL_SWITCH = "kill_switch"
     EVIDENCE_RECORDED = "evidence.recorded"
     REVIEW_RECORDED = "review.recorded"
+    AUTH_EVENT = "auth.event"
+    PROJECT_CREATED = "project.created"
+    PROJECT_UPDATED = "project.updated"
+    MODEL_CONFIG_UPDATED = "model.config_updated"
+    MODEL_CONFIG_DELETED = "model.config_deleted"
+    MODEL_TESTED = "model.tested"
+    MODEL_INVOKED = "model.invoked"
+    REGISTRY_UPDATED = "registry.updated"
+    REGISTRY_REVIEWED = "registry.reviewed"
+    REGISTRY_DENIED = "registry.denied"
+    TASK_EVENT = "task.event"
 
 
 class AuditEvent(FrozenModel):

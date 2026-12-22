@@ -1,0 +1,191 @@
+export interface User {
+  id: string;
+  email: string;
+  display_name: string;
+  roles: string[];
+  created_at: string;
+}
+
+export interface PolicyStatus {
+  policy_version: string;
+  workers_enabled: boolean;
+  active_validation_enabled: boolean;
+  kill_switch: boolean;
+  capabilities: Array<{
+    id: string;
+    category: string;
+    risk: string;
+    network: string;
+    requires_human_approval: boolean;
+    enabled: boolean;
+  }>;
+}
+
+export interface ReadyHealth {
+  status: string;
+  database: string;
+  audit_chain: string;
+  secret_master_key: string;
+  workers_enabled: boolean;
+  active_validation_enabled: boolean;
+}
+
+export interface Project {
+  id: string;
+  name: string;
+  description: string;
+  owner_id: string;
+  classification: "internal" | "confidential" | "client_restricted";
+  namespace: string;
+  external_processing_allowed: boolean;
+  engagement_count: number;
+  model_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Engagement {
+  id: string;
+  version: number;
+  project_id: string;
+  name: string;
+  target_url: string;
+  authorization_reference: string;
+  environment: "production" | "isolated_lab";
+  scope: {
+    include: Array<{ scheme: string; host: string; port: number | null; path_prefix: string }>;
+    exclude: Array<{ scheme: string; host: string; port: number | null; path_prefix: string }>;
+    lab_hosts: string[];
+  };
+  allowed_capabilities: string[];
+  task_categories: string[];
+  budget: {
+    max_requests: number;
+    max_wall_seconds: number;
+    max_tokens: number;
+    max_tasks: number;
+  };
+  data_handling: {
+    external_processing_allowed: boolean;
+    allowed_model_providers: string[];
+    trace_export_allowed: boolean;
+  };
+  window_start: string;
+  window_end: string;
+  approved_by: string;
+  approved_at: string;
+  pinned_digest: string;
+  digest_note: string;
+  status: "approved" | "suspended" | "revoked";
+}
+
+export interface ProviderSpec {
+  kind: string;
+  display_name: string;
+  description: string;
+  external: boolean;
+  requires_api_key: boolean;
+  requires_base_url: boolean;
+  requires_api_version: boolean;
+  default_base_url: string | null;
+  default_model: string;
+  sample_models: string[];
+}
+
+export interface ModelConfig {
+  id: string;
+  project_id: string;
+  provider: string;
+  model_name: string;
+  display_name: string;
+  base_url: string | null;
+  api_version: string | null;
+  external: boolean;
+  secret_configured: boolean;
+  secret_masked_hint: string | null;
+  is_default: boolean;
+  enabled: boolean;
+  last_tested_at: string | null;
+  last_test_status: string | null;
+  last_test_latency_ms: number | null;
+  last_test_error: string | null;
+  last_test_preview: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ModelTestResult {
+  ok: boolean;
+  provider: string;
+  model: string;
+  latency_ms: number;
+  preview: string | null;
+  error_kind: string | null;
+  error: string | null;
+  deterministic: boolean;
+}
+
+export type RegistryKind = "prompt" | "skill" | "tool" | "agent";
+
+export interface RegistryEntry {
+  id: string;
+  kind: RegistryKind;
+  entry_id: string;
+  version: string;
+  name: string;
+  description: string;
+  content_text: string;
+  metadata: Record<string, unknown>;
+  content_digest: string;
+  digest_note: string;
+  trust_level: string;
+  status: string;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  created_by: string;
+  created_at: string | null;
+}
+
+export interface TaskItem {
+  id: string;
+  project_id: string;
+  engagement_id: string | null;
+  title: string;
+  category: string;
+  status: string;
+  current_message: string;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface TaskEventItem {
+  seq: number;
+  event_id: string;
+  project_id: string;
+  task_id: string | null;
+  event_type: string;
+  status: string;
+  message: string;
+  actor_id: string;
+  details: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface AuditResponse {
+  chain_verified: boolean;
+  problems: string[];
+  integrity_note: string;
+  events: Array<{
+    seq: number;
+    event_id: string;
+    at: string;
+    actor_id: string;
+    actor_kind: string;
+    action: string;
+    outcome: string;
+    subject_id: string | null;
+    details: Record<string, unknown>;
+    hash: string;
+  }>;
+}

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from secassess.audit.log import InMemoryAuditLog
+from secassess.audit.log import AuditSink, InMemoryAuditLog
 from secassess.contracts.capability import Capability
 from secassess.evidence.integrity import EvidenceRecorder, InMemoryBlobStore
 from secassess.execution.gate import ExecutionGate
@@ -40,7 +40,7 @@ class Keys:
 @dataclass(frozen=True)
 class Core:
     config: PolicyConfig
-    audit: InMemoryAuditLog
+    audit: AuditSink
     engagements: EngagementRegistry
     capabilities: CapabilityRegistry
     approvals: ApprovalService
@@ -55,15 +55,16 @@ def build_core(
     config: PolicyConfig | None = None,
     keys: Keys | None = None,
     catalog: tuple[Capability, ...] = DEFAULT_CATALOG,
+    audit: AuditSink | None = None,
 ) -> Core:
     config = config or PolicyConfig()
     keys = keys or Keys.ephemeral()
-    audit = InMemoryAuditLog(keys.audit)
-    engagements = EngagementRegistry(audit)
+    audit_sink: AuditSink = audit if audit is not None else InMemoryAuditLog(keys.audit)
+    engagements = EngagementRegistry(audit_sink)
     capabilities = CapabilityRegistry(
         catalog, active_validation_enabled=config.active_validation_enabled
     )
-    approvals = ApprovalService(keys.approval, audit)
+    approvals = ApprovalService(keys.approval, audit_sink)
     budgets = BudgetLedger()
     cancellation = CancellationRegistry()
     policy = PolicyService(
@@ -74,7 +75,7 @@ def build_core(
         approvals=approvals,
         budgets=budgets,
         cancellation=cancellation,
-        audit=audit,
+        audit=audit_sink,
     )
     gate = ExecutionGate(
         policy=policy,
@@ -82,12 +83,12 @@ def build_core(
         capabilities=capabilities,
         budgets=budgets,
         cancellation=cancellation,
-        audit=audit,
+        audit=audit_sink,
     )
     evidence = EvidenceRecorder(
-        policy=policy, engagements=engagements, store=InMemoryBlobStore(), audit=audit
+        policy=policy, engagements=engagements, store=InMemoryBlobStore(), audit=audit_sink
     )
     return Core(
-        config, audit, engagements, capabilities, approvals, budgets, cancellation,
+        config, audit_sink, engagements, capabilities, approvals, budgets, cancellation,
         policy, gate, evidence,
     )
