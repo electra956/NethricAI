@@ -1,0 +1,134 @@
+"""Evidence capture with provenance, SHA-256 byte integrity and project isolation."""
+
+from __future__ import annotations
+
+import threading
+from collections.abc import Sequence
+from dataclasses import dataclass
+
+from secassess.audit.log import AuditSink
+from secassess.contracts.audit import AuditAction
+from secassess.contracts.authorization import AuthorizationDecision
+from secassess.contracts.common import Confidence, Principal, PrincipalKind, new_id, sha256_hex
+from secassess.contracts.evidence import (
+    INTEGRITY_SCOPE_NOTE,
+    Evidence,
+    EvidenceArtifact,
+    Provenance,
+)
+from secassess.policy.registries import EngagementRegistry
+from secassess.policy.service import PolicyService
+
+RECORDER_PRINCIPAL = Principal(id="svc.evidence", kind=PrincipalKind.SYSTEM)
+
+
+@dataclass(frozen=True)
+class IntegrityResult:
+    matches: bool
+    expected_sha256: str
+    actual_sha256: str
+    note: str = INTEGRITY_SCOPE_NOTE
+
+
+def verify_bytes(artifact: EvidenceArtifact, data: bytes) -> IntegrityResult:
+    actual = sha256_hex(data)
+    return IntegrityResult(
+        matches=actual == artifact.sha256 and len(data) == artifact.size_bytes,
+        expected_sha256=artifact.sha256,
+        actual_sha256=actual,
+    )
+
+
+class ProjectIsolationError(PermissionError):
+    pass
+
+
+class InMemoryBlobStore:
+    """Content-addressed, project-namespaced blob store (object storage later)."""
+
+    def __init__(self) -> None:
+        self._blobs: dict[str, bytes] = {}
+        self._lock = threading.Lock()
+
+    def put(self, project_id: str, data: bytes) -> str:
+        key = f"{project_id}/{sha256_hex(data)}"
+        with self._lock:
+            self._blobs[key] = bytes(data)
+        return key
+
+    def get(self, project_id: str, key: str) -> bytes:
+        if not key.startswith(f"{project_id}/"):
+            raise ProjectIsolationError("blob belongs to a different project")
+        with self._lock:
+            return self._blobs[key]
+
+    def _tamper_for_tests(self, key: str, data: bytes) -> None:
+        self._blobs[key] = data
+
+
+class EvidenceRecorder:
+    """Evidence can only be recorded under a verified, allowed policy decision."""
+
+    def __init__(
+        self,
+        *,
+        policy: PolicyService,
+        engagements: EngagementRegistry,
+        store: InMemoryBlobStore,
+        audit: AuditSink,
+    ) -> None:
+        self._policy = policy
+        self._engagements = engagements
+        self._store = store
+        self._audit = audit
+
+    def record(
+        self,
+        *,
+        engagement_id: str,
+        decision: AuthorizationDecision,
+        data: bytes,
+        media_type: str,
+        provenance: Provenance,
+        summary: str,
+        confidence: Confidence,
+        limitations: Sequence[str],
+    ) -> Evidence:
+        rec = self._engagements.get(engagement_id)
+        if rec is None or rec.pinned_digest != decision.engagement_digest:
+            raise PermissionError("decision does not belong to this engagement")
+        if not (self._policy.verify_decision(decision) and decision.allowed):
+            raise PermissionError("evidence requires a verified allow decision")
+        if provenance.decision_id != decision.decision_id:
+            raise PermissionError("provenance must reference the authorizing decision")
+        project_id = rec.engagement.project_id
+        key = self._store.put(project_id, data)
+        evidence = Evidence(
+            id=new_id("evd"),
+            project_id=project_id,
+            engagement_id=engagement_id,
+            artifact=EvidenceArtifact(
+                sha256=sha256_hex(data),
+                size_bytes=len(data),
+                media_type=media_type,
+                storage_ref=key,
+            ),
+            provenance=provenance,
+            summary=summary,
+            confidence=confidence,
+            limitations=tuple(limitations),
+        )
+        self._audit.append(
+            actor=RECORDER_PRINCIPAL,
+            action=AuditAction.EVIDENCE_RECORDED,
+            outcome="recorded",
+            project_id=project_id,
+            engagement_id=engagement_id,
+            subject_id=evidence.id,
+            details={"sha256": evidence.artifact.sha256, "decision_id": decision.decision_id},
+        )
+        return evidence
+
+    def verify(self, evidence: Evidence) -> IntegrityResult:
+        data = self._store.get(evidence.project_id, evidence.artifact.storage_ref)
+        return verify_bytes(evidence.artifact, data)

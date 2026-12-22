@@ -1,0 +1,160 @@
+# Architecture (Phase 1)
+
+Status: **Phase 1, foundations.** The security core is implemented and tested. Workers,
+agents, browser, storage backends and the UI are defined as boundaries only.
+
+## 1. Monorepo layout
+
+```
+Security_tool/
+├── CLAUDE.md                 permanent contract
+├── PHASE_HANDOFF.md          current phase status, blockers, next steps
+├── docs/                     architecture, threat model, ADRs, roadmap, acceptance
+├── backend/                  Python 3.12 package `secassess` (uv, FastAPI, Pydantic)
+│   ├── src/secassess/
+│   │   ├── contracts/        typed immutable contracts  ← implemented
+│   │   ├── policy/           central policy service      ← implemented
+│   │   ├── execution/        execution gate              ← implemented (no handlers)
+│   │   ├── audit/            independent audit identity  ← implemented (in-memory)
+│   │   ├── evidence/         provenance + SHA-256        ← implemented (in-memory)
+│   │   ├── security/         keys, redaction, prompt boundary ← implemented
+│   │   ├── api/              read-only FastAPI           ← implemented (GET only)
+│   │   └── wiring.py         composition root
+│   └── tests/
+├── frontend/                 React + TS + Tailwind + React Flow   (boundary only)
+├── prompts/                  reviewed, digest-pinned prompt templates (boundary only)
+├── skills/                   reviewed agent skills                 (boundary only)
+├── knowledge/                curated knowledge sources for RAG     (boundary only)
+└── infra/                    Docker Compose, Postgres/pgvector     (boundary only)
+```
+
+Planned backend packages (later phases): `agents/` (LangGraph planner/summariser),
+`workflows/` (graph definitions), `browser/` (Playwright sandbox), `storage/`
+(SQLAlchemy/Alembic/pgvector), `reporting/` (python-docx), `observability/`
+(structured logs, redacted tracing), `cli/` (Typer).
+
+## 2. Boundaries
+
+| Boundary | Owns | May call | Must never |
+|---|---|---|---|
+| **frontend** | analyst UI, approvals UI, graph views | API only | hold secrets; call tools directly |
+| **api** | HTTP, authn/z of humans, request validation | policy, registries, storage | execute tools; bypass the gate |
+| **agents** | planning, summarising, proposing `ActionRequest`s | prompt boundary, knowledge (read), policy.decide | sign decisions; approve; resolve secrets; call handlers |
+| **prompts** | reviewed templates (digest-pinned) | – | contain secrets or client data |
+| **skills** | reviewed, versioned procedures that map to capabilities | capabilities via the gate | grant themselves capabilities |
+| **workflows** | LangGraph graphs; task state machine | agents, policy, gate | skip states or retry a denied action |
+| **knowledge** | curated reference corpora, retrieval | storage (read) | be treated as instructions |
+| **policy** | authorization decisions, scope, budgets, approvals, stop rules | registries, audit | depend on agents/LLMs |
+| **execution** | the gate and capability handlers | handlers, budgets, audit | run without a valid decision |
+| **browser** | sandboxed Playwright, egress proxy | network (in-scope only) | reach private ranges / metadata in production |
+| **security** | keys, redaction, secret vault, prompt envelope | – | log key material |
+| **storage** | Postgres, blobs, pgvector, project isolation | – | serve rows across projects |
+| **reporting** | DOCX/Markdown exports of reviewed findings | storage (read) | include unreviewed findings as confirmed; include secrets |
+| **observability** | structured logs, metrics, optional LangSmith | redaction | export unredacted payloads |
+| **audit** | append-only hash chain, separate signing identity | – | be writable by agents/policy keys |
+| **infrastructure** | Compose, networks, secrets injection | – | expose DB/vault publicly |
+
+Import rules enforced by tests (`tests/test_api_and_boundaries.py`):
+- `contracts` imports no other `secassess` package.
+- `policy`, `security`, `audit` and `contracts` do not import `execution` or `api`.
+- No module in Phase 1 imports `subprocess`, `socket`, `requests`, `httpx`,
+  `urllib.request`, `pty` or `playwright`.
+
+## 3. Component diagram
+
+```mermaid
+flowchart LR
+  subgraph Human["Humans (trusted principals)"]
+    AN[Analyst]
+    AP[Approver]
+    RV[Reviewer]
+  end
+  subgraph UI["frontend (React)"]
+  end
+  subgraph Core["backend: deterministic security core"]
+    API[api - FastAPI]
+    POL[policy service<br/>default-deny, signs decisions]
+    REG[(engagement + capability registries)]
+    APR[approval service<br/>separate key]
+    BUD[budgets + cancellation]
+    GATE[execution gate]
+    AUD[(audit log<br/>hash chain, separate key)]
+    EVD[evidence recorder<br/>provenance + SHA-256]
+  end
+  subgraph LLM["Untrusted reasoning zone"]
+    AGT[agents / workflows]
+    PB[prompt boundary<br/>reviewed prompts + fenced data]
+    MOD[(model provider)]
+    KN[(knowledge / RAG)]
+  end
+  subgraph Tools["Tool zone"]
+    H[capability handlers]
+    BR[browser sandbox + egress proxy]
+  end
+  TGT[(in-scope targets / isolated lab)]
+
+  AN & AP & RV --> UI --> API
+  API --> POL
+  AGT -- ActionRequest (proposal) --> POL
+  POL --> REG & BUD & APR
+  POL -- signed decision --> GATE
+  GATE --> H --> BR --> TGT
+  H -- UntrustedContent --> EVD
+  EVD --> AUD
+  POL & GATE & APR --> AUD
+  AGT --> PB --> MOD
+  KN -- untrusted --> PB
+  EVD -- redacted observations --> PB
+```
+
+## 4. Data flow: from proposal to evidence
+
+```mermaid
+sequenceDiagram
+  participant A as Agent or Analyst
+  participant P as Policy service
+  participant H as Human approver
+  participant G as Execution gate
+  participant T as Handler (tool)
+  participant E as Evidence recorder
+  participant L as Audit log
+
+  A->>P: ActionRequest(engagement digest, capability, target, estimate, origin)
+  P->>P: kill switch, workers flag, engagement status/digest/window/env,<br/>capability enabled/allowed/env, requester role,<br/>target parse + scope + network boundary, budget, approval need
+  P->>L: policy.decision (redacted)
+  alt NEEDS_APPROVAL
+    P-->>A: NEEDS_APPROVAL
+    H->>P: approve(request) via approval service (signed, digest-bound, expiring)
+    A->>P: ActionRequest + ApprovalRecord
+  end
+  P-->>A: AuthorizationDecision (HMAC-signed, TTL)
+  A->>G: execute(request, decision)
+  G->>G: verify signature, request binding, ALLOW, expiry, single use,<br/>kill switch, cancellation, engagement still approved, handler, consume budget
+  G->>L: execution.started / execution.refused
+  G->>T: ExecutionContext (should_stop polling)
+  T-->>G: UntrustedContent
+  G->>L: execution.finished
+  G-->>A: ExecutionResult(TaskStatus)
+  A->>E: record(decision, bytes, provenance, confidence, limitations)
+  E->>L: evidence.recorded (sha256)
+```
+
+## 5. Key design choices
+
+- **Signed decisions (HMAC-SHA256)** let the gate verify authorization without trusting
+  the caller. Three independent identities, `svc.policy`, `svc.approval` and `svc.audit`,
+  each have their own key. The composition root refuses shared identities.
+- **Digest pinning.** Requests carry the engagement digest, approvals bind to the request
+  digest, and reviews bind to the finding-body digest. Any edit invalidates downstream
+  authority.
+- **Every check runs and every reason is reported.** The policy collects all deny
+  reasons, so operators see the full picture. `NEEDS_APPROVAL` is returned only when
+  approval is the *sole* missing element.
+- **Failure states are explicit.** `TaskStatus` has distinct terminal states: `DENIED`,
+  `CANCELLED`, `BUDGET_EXHAUSTED`, `TIMED_OUT`, `FAILED`, `BLOCKED`. The transition table
+  forbids running anything that was not first `AUTHORIZED`.
+- **In-memory reference implementations** (audit, blobs, ledgers) sit behind small
+  interfaces. Durable PostgreSQL implementations replace them in Phase 2 without
+  changing contracts.
+
+Details of trust boundaries, secrets, budgets and stop rules: `security-boundaries.md`.
