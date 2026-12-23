@@ -12,7 +12,10 @@ from secassess.api.auth import TokenService, hash_password
 from secassess.browser.driver import BrowserDriver
 from secassess.browser.workspace import BrowserWorkspace, WorkspaceConfig
 from secassess.contracts.common import Principal, PrincipalKind, Role
-from secassess.contracts.engagement import EngagementStatus
+from secassess.contracts.engagement import EngagementStatus, Environment
+from secassess.coverage.catalog_loader import baseline_catalog
+from secassess.coverage.service import CoverageService
+from secassess.mapping.service import MappingService
 from secassess.models.gateway import ModelGateway
 from secassess.policy.service import PolicyConfig
 from secassess.recon.agent import ReconAgent
@@ -21,6 +24,10 @@ from secassess.registries.service import RegistryService
 from secassess.security.keys import SigningKey
 from secassess.storage.audit_sink import DatabaseAuditLog
 from secassess.storage.db import Database, create_database
+from secassess.storage.mapping_repositories import (
+    DatabaseCorrectionStore,
+    DatabaseCoverageStore,
+)
 from secassess.storage.recon_repositories import (
     DatabaseBlobStore,
     DatabaseEvidenceIndex,
@@ -89,6 +96,8 @@ class Platform:
     evidence_index: DatabaseEvidenceIndex
     recorder: ObservationRecorder
     recon: ReconAgent
+    mapping: MappingService
+    coverage: CoverageService
     browser_driver_factory: Callable[[], BrowserDriver] | None = None
     workspace_config: WorkspaceConfig | None = None
     _workspace: BrowserWorkspace | None = None
@@ -146,6 +155,25 @@ def build_platform(
     observations = DatabaseObservationStore(db)
     recorder = ObservationRecorder(evidence=core.evidence, store=observations, audit=audit_log)
     recon = ReconAgent(core, recorder)
+    mapping = MappingService(
+        observations=observations,
+        evidence=core.evidence,
+        corrections=DatabaseCorrectionStore(db),
+        audit=audit_log,
+    )
+
+    def _environment_of(engagement_id: str) -> Environment | None:
+        rec = core.engagements.get(engagement_id)
+        return rec.engagement.environment if rec else None
+
+    coverage = CoverageService(
+        mapping=mapping,
+        catalog=baseline_catalog,
+        store=DatabaseCoverageStore(db),
+        evidence=core.evidence,
+        audit=audit_log,
+        environment_of=_environment_of,
+    )
     vault = DatabaseSecretVault(db)
     model_gateway = ModelGateway(vault=vault, audit=audit_log)
     registry_repo = RegistryRepository(db)
@@ -202,6 +230,8 @@ def build_platform(
         evidence_index=evidence_index,
         recorder=recorder,
         recon=recon,
+        mapping=mapping,
+        coverage=coverage,
         browser_driver_factory=browser_driver_factory or _driver_factory_from_env(),
         workspace_config=workspace_config,
     )

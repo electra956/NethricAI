@@ -9,4 +9,6 @@ cancellable.
 - Status: [PHASE_HANDOFF.md](PHASE_HANDOFF.md)
 - Docs: [docs/](docs/)
 
-Phase 1 is foundations only. Workers are disabled and no security testing capability is active.
+Current status: Phase 4 (application mapping, test-case catalog and coverage) is complete; see
+[PHASE_HANDOFF.md](PHASE_HANDOFF.md). Workers are disabled by default, every capability
+starts disabled, and no active-validation capability exists.

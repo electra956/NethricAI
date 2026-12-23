@@ -188,3 +188,57 @@ Chromium resolves again at connect time (TOCTOU), so a fast-flux rebinding could
 reach a private address. This is defence in depth; the egress proxy that pins the checked
 address remains on the roadmap and is required before production browser use at scale.
 Isolated-lab engagements instead require the host to be a declared `lab_host`.
+
+### ADR-020 · 2026-12-22 · Accepted · Phase 4 redefined: application mapping & test-case foundation
+**Decision:** Per the owner's Phase 4 instructions, Phase 4 delivers the application graph,
+feature tree, versioned security test-case catalog, feature-to-test mapping and coverage
+states, plus the React Flow UI. This **replaces** the earlier roadmap's Phase 4 (LangGraph
+planner, prompt review workflow, redacted tracing), which moves to a later phase.
+**Not delivered:** any LLM/model-based inference. The only inferences are deterministic,
+versioned rules (`rule:feature-classifier@1.0.0`, `rule:workflow-grouping@1.0.0`,
+`rule:auth-requirement@1.0.0`, `rule:static-js-reference@1.0.0`). The `basis` field and
+`inferred_by` id already accommodate model inferences when they are added.
+
+### ADR-021 · 2026-12-22 · Accepted · Observed facts, inferences and analyst corrections are separate
+**Decision:** Every graph node and edge carries `basis` ∈ {observed, inferred, analyst}.
+*Observed* means derived deterministically from stored observations or hash-verified browser
+captures. *Inferred* always carries `inferred_by`, a rationale and a confidence. An auth
+requirement is observed only when demonstrated (unauthenticated 401/403/redirect-to-login, or
+2xx without authentication). A requirement suggested only by authenticated access is
+inferred at low confidence. Responses after a credential POST in an unauthenticated capture
+prove nothing about anonymous access and are ignored for that purpose.
+Analyst corrections are append-only, audited (`mapping.corrected`), validated against the
+current graph, applied deterministically after inference, and **cannot** delete or override
+an observed fact. Corrections whose target disappeared are reported as stale warnings.
+Captures whose evidence bytes no longer verify are excluded and reported.
+
+### ADR-022 · 2026-12-22 · Accepted · Test cases are versioned review objectives
+**Decision:** The catalog (`coverage/catalog/baseline.yaml`, v1.0.0, 31 cases) is
+schema-validated (`TestCase`, `extra="forbid"`: no payload/request fields can exist). Each
+case has a semver version. `baseline.lock.json` pins content digests, so editing content
+without bumping the version fails the tests. OWASP (Top 10 2021, API Top 10 2023) and CWE
+references are included only where a clear correspondence exists and must be verified before
+being cited in reports.
+
+### ADR-023 · 2026-12-22 · Accepted · Coverage is a human-recorded state machine; unknown is never passed
+**Decision:** Every mapped (feature, test case) pair starts `not_assessed`. Only humans
+change states, along an explicit transition table. Results (`passed`/`failed`) need a reason
+and evidence from the same engagement that still verifies. Per-action-approval cases must
+pass through `pending_approval` and be released by a different `action_approver`.
+Isolated-lab-only cases cannot start outside a lab. A stored pass or fail becomes
+*effective* `inconclusive` when its evidence stops verifying or the test-case content
+changes. Coverage = (passed+failed)/(total−not_applicable); pass rate = passed/(passed+failed).
+Both are always reported with numerator and denominator. Mapping never auto-marks
+`not_applicable`: unmet prerequisites make a pair `conditional`. Coverage changes never
+execute anything.
+
+### ADR-024 · 2026-12-22 · Accepted · Deterministic serialisation of set-valued fields (bug fix)
+**Context:** `FrozenModel.digest()` serialised `frozenset` fields in iteration order, which
+depends on the per-process string hash seed. Digests of models with multi-element sets
+(e.g. `ApprovedEngagement.allowed_capabilities`) differed between processes (verified with
+`PYTHONHASHSEED=1/2/3`). Pinned engagement digests therefore did not survive a restart; the
+policy service failed closed (`ENGAGEMENT_DIGEST_MISMATCH`), but wrongly.
+**Decision:** `FrozenModel` serialises set-valued fields as sorted lists in JSON mode.
+**Consequence:** digests of models with multi-element sets change once. Engagements pinned by
+earlier builds in an existing database will fail closed and must be re-approved (a new
+version). Phase 1–3 test suites pass unchanged. A cross-process regression test was added.

@@ -168,6 +168,17 @@ class EvidenceRecorder:
     def get(self, project_id: str, evidence_id: str) -> Evidence | None:
         return self._index.get(project_id, evidence_id)
 
+    def read_verified(self, project_id: str, evidence_id: str) -> bytes | None:
+        """Stored bytes only if they still match their recorded SHA-256; else None."""
+        evidence = self._index.get(project_id, evidence_id)
+        if evidence is None:
+            return None
+        try:
+            data = self._store.get(project_id, evidence.artifact.storage_ref)
+        except (KeyError, ProjectIsolationError):
+            return None
+        return data if verify_bytes(evidence.artifact, data).matches else None
+
     def verify_id(self, project_id: str, evidence_id: str) -> IntegrityResult | None:
         """Re-hash stored bytes for an indexed evidence item; None if it is unknown."""
         evidence = self._index.get(project_id, evidence_id)

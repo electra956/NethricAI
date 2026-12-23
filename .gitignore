@@ -12,3 +12,8 @@ node_modules/
 .env.*
 *.key
 *.pem
+
+# local demo artefacts (Phase 4 seed script)
+*.keys
+phase4_demo.db
+secassess_dev.db

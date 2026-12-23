@@ -6,6 +6,7 @@ import {
   FolderKanban,
   LayoutDashboard,
   LogOut,
+  Network,
   Plus,
   ShieldCheck,
   ShieldOff,
@@ -17,6 +18,7 @@ import { AssessmentWizard } from "./components/AssessmentWizard.tsx";
 import { ModelSettingsView } from "./components/ModelSettingsView.tsx";
 import { RegistriesView } from "./components/RegistriesView.tsx";
 import { EventsAuditView } from "./components/EventsAuditView.tsx";
+import { MappingView } from "./components/mapping/MappingView.tsx";
 import type {
   Engagement,
   PolicyStatus,
@@ -27,7 +29,14 @@ import type {
   User,
 } from "./types.ts";
 
-type View = "overview" | "projects" | "wizard" | "models" | "registries" | "events";
+type View =
+  | "overview"
+  | "projects"
+  | "wizard"
+  | "mapping"
+  | "models"
+  | "registries"
+  | "events";
 
 export default function App() {
   const [user, setUser] = useState<User | null>(null);
@@ -183,6 +192,7 @@ export default function App() {
     { id: "overview", label: "Overview", icon: <LayoutDashboard className="h-4 w-4" /> },
     { id: "projects", label: "Projects", icon: <FolderKanban className="h-4 w-4" /> },
     { id: "wizard", label: "New Assessment", icon: <Wand2 className="h-4 w-4" /> },
+    { id: "mapping", label: "Mapping & Coverage", icon: <Network className="h-4 w-4" /> },
     { id: "models", label: "Model Settings", icon: <Cpu className="h-4 w-4" /> },
     { id: "registries", label: "Registries", icon: <BookOpen className="h-4 w-4" /> },
     { id: "events", label: "Events & Audit", icon: <Activity className="h-4 w-4" /> },
@@ -198,7 +208,7 @@ export default function App() {
           </div>
           <div>
             <div className="text-sm font-semibold tracking-tight text-white">secassess</div>
-            <div className="text-[10px] text-slate-500">Phase 2 Platform</div>
+            <div className="text-[10px] text-slate-500">Phase 4 · Mapping &amp; Coverage</div>
           </div>
         </div>
 
@@ -285,7 +295,7 @@ export default function App() {
 
           <div className="flex items-center gap-2 text-[11px]">
             <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-amber-200">
-              <ShieldOff className="h-3 w-3" /> Workers Disabled (Phase 2)
+              <ShieldOff className="h-3 w-3" /> Workers Disabled
             </span>
           </div>
         </header>
@@ -519,6 +529,16 @@ export default function App() {
           {view === "models" && !selectedProject && (
             <div className="card p-8 text-center text-sm text-slate-400">
               Create or select a project before configuring model providers.
+            </div>
+          )}
+
+          {view === "mapping" && selectedProject && (
+            <MappingView project={selectedProject} engagements={engagements} />
+          )}
+
+          {view === "mapping" && !selectedProject && (
+            <div className="card p-8 text-center text-sm text-slate-400">
+              Create or select a project to view its application map and coverage.
             </div>
           )}
 

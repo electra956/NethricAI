@@ -56,6 +56,17 @@
   cancellation, kill switch, engagement suspension and shutdown. Sessions do not survive
   a restart.
 
+### 1.5 Mapping and coverage boundary (Phase 4)
+- The application graph is derived data. `basis=inferred` items (feature classification,
+  workflows, requirements only suggested by authenticated access, endpoints known only from
+  JavaScript strings) are never presented as facts.
+- Analyst corrections can override inferences, never observed facts, and are append-only
+  and audited. Agents cannot correct mappings or record coverage.
+- Captures whose evidence no longer matches its SHA-256 are excluded from the graph.
+- Test cases are review objectives without payloads. Coverage changes are bookkeeping
+  only and never trigger actions. Results need verified evidence, and unknown is never
+  counted as passed.
+
 ## 2. Data and secret boundaries
 
 - `SecretRef` is an opaque handle. `InMemorySecretVault.resolve` requires the matching

@@ -192,3 +192,24 @@ Chromium request (nav, sub-resource, redirect hop, popup) ──▶ route ──
    allowed ─▶ fetch (no native redirect following) ─▶ sanitized metadata ─▶ capture buffer
 analyst action completes ─▶ capture → records → modules → observations + evidence + anchors
 ```
+
+## 7. Phase 4 additions: application mapping and coverage
+
+```
+backend/src/secassess/
+├── contracts/mapping.py     GraphNode/GraphEdge (basis observed|inferred|analyst),
+│                            MappingCorrection, TestCase(+Catalog), CoverageRecord/State
+├── mapping/                 classify.py (rules) · builder.py (graph) ·
+│                            service.py (corrections, feature tree) · accuracy.py
+├── coverage/                catalog/baseline.yaml (+lock) · catalog_loader.py ·
+│                            mapping.py (applicability) · service.py (state machine) · math.py
+├── storage/mapping_repositories.py   corrections, coverage records + history (0003)
+└── api/mapping_routes.py    graph · features (tree/detail) · corrections · testcases · coverage
+frontend/src/components/mapping/   MappingView · ApplicationGraphView (React Flow) ·
+                                   FeatureTreePanel · FeatureDetailPanel · CoverageMatrixView
+```
+
+Graph pipeline: stored observations + hash-verified browser captures → observed structure
+(assets, endpoints, methods, pages, forms, fields, navigation, role access, demonstrated
+auth requirements) → rule-based inferences (features, workflows, suggested requirements)
+→ analyst corrections (append-only) → feature views → test-case mapping → coverage matrix.

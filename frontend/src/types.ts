@@ -189,3 +189,149 @@ export interface AuditResponse {
     hash: string;
   }>;
 }
+
+// ------------------------------------------------------------ Phase 4: mapping/coverage
+export type Basis = "observed" | "inferred" | "analyst";
+export type CoverageStateName =
+  | "not_assessed"
+  | "planned"
+  | "pending_approval"
+  | "in_progress"
+  | "passed"
+  | "failed"
+  | "blocked"
+  | "not_applicable"
+  | "inconclusive";
+
+export interface GraphNodeData {
+  id: string;
+  kind: string;
+  key: string;
+  label: string;
+  basis: Basis;
+  confidence: string;
+  attributes: Record<string, unknown>;
+  evidence_ids: string[];
+  inferred_by: string | null;
+  rationale: string | null;
+  correction_id: string | null;
+}
+
+export interface GraphEdgeData {
+  id: string;
+  kind: string;
+  source: string;
+  target: string;
+  basis: Basis;
+  confidence: string;
+  rationale: string | null;
+}
+
+export interface AppGraph {
+  nodes: GraphNodeData[];
+  edges: GraphEdgeData[];
+  warnings: string[];
+  digest: string;
+  basis_note: string;
+}
+
+export interface Ratio {
+  numerator: number;
+  denominator: number;
+  value: number | null;
+}
+
+export interface CoverageSummaryData {
+  total: number;
+  by_state: Record<CoverageStateName, number>;
+  in_scope: number;
+  conclusive: number;
+  open: number;
+  coverage: Ratio;
+  pass_rate: Ratio;
+  definitions?: Record<string, string>;
+}
+
+export interface FeatureSummary {
+  id: string;
+  label: string;
+  category: string;
+  feature_type: string;
+  basis: Basis;
+  confidence: string;
+  coverage_state: CoverageStateName;
+  coverage: CoverageSummaryData;
+  counts: Record<string, number>;
+}
+
+export interface FeatureTree {
+  categories: Array<{ category: string; features: FeatureSummary[] }>;
+  coverage: CoverageSummaryData;
+  warnings: string[];
+  basis_note: string;
+  feature_types: string[];
+}
+
+export interface BriefNode {
+  id: string;
+  kind: string;
+  label: string;
+  basis: Basis;
+  confidence: string;
+  attributes: Record<string, unknown>;
+  evidence_ids: string[];
+  rationale: string | null;
+  link_basis?: Basis;
+}
+
+export interface CoverageItemData {
+  test_case_id: string;
+  test_case_version: string;
+  title: string;
+  objective_area: string;
+  applicability: "applicable" | "conditional";
+  unmet_prerequisites: string[];
+  approval_requirement: string;
+  review_method: string;
+  state: CoverageStateName;
+  effective_state: CoverageStateName;
+  stale_reason: string | null;
+  evidence_ids: string[];
+  reason: string | null;
+  updated_by: string | null;
+  updated_at: string | null;
+}
+
+export interface FeatureDetail extends FeatureSummary {
+  pages: BriefNode[];
+  endpoints: BriefNode[];
+  methods: BriefNode[];
+  forms: BriefNode[];
+  fields: BriefNode[];
+  workflows: BriefNode[];
+  roles: BriefNode[];
+  auth_requirements: Array<{
+    endpoint_id: string;
+    endpoint: string;
+    requirement: string;
+    basis: Basis;
+    confidence: string;
+    rationale: string | null;
+  }>;
+  evidence_ids: string[];
+  test_cases: CoverageItemData[];
+}
+
+export interface CoverageMatrixData {
+  catalog_version: string;
+  summary: CoverageSummaryData;
+  by_objective_area: Record<string, CoverageSummaryData>;
+  features: Array<{
+    id: string;
+    label: string;
+    category: string;
+    coverage_state: CoverageStateName;
+    summary: CoverageSummaryData;
+    items: CoverageItemData[];
+  }>;
+}

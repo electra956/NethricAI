@@ -1,0 +1,640 @@
+# secassess baseline security test-case catalog.
+# Review objectives only: there are no payloads, exploit strings or request templates,
+# and the schema (contracts/mapping.py: TestCase, extra="forbid") rejects such fields.
+# Any change to a case's content MUST bump that case's version (enforced by
+# baseline.lock.json and tests/test_phase4_catalog.py) and the catalog version.
+catalog_id: secassess-baseline
+version: 1.0.0
+reviewed_by: secassess maintainers (initial baseline, Phase 4)
+reference_note: >-
+  OWASP references use OWASP Top 10 2021 (A01-A10) and OWASP API Security Top 10 2023
+  (API1-API10) identifiers; CWE references use MITRE CWE ids. They are mapping aids that
+  are included only where a clear correspondence exists. Verify them against the current
+  published lists before citing them in a report.
+test_cases:
+  # ------------------------------------------------------------------ login / session
+  - id: TC-AUTH-001
+    version: 1.0.0
+    title: Credentials are only sent over TLS
+    objective_area: authentication
+    security_objective: >-
+      The login form and every request that carries credentials or session identifiers
+      use HTTPS, and the HTTP origin redirects to HTTPS before any credential is entered.
+    owasp: ["A02:2021", "A07:2021"]
+    cwe: ["CWE-319"]
+    prerequisites: ["Login page mapped", "Engagement scope includes the HTTPS origin"]
+    expected_secure_behavior:
+      - Login form action and credential-bearing requests are HTTPS
+      - HSTS is present on the HTTPS origin
+    evidence_requirements:
+      - Captured response metadata for the login page and form action (scheme, HSTS header)
+    review_method: evidence_review
+    applicability:
+      feature_types: [login, mfa, registration, password_reset]
+      requires_password_field: false
+    approval_requirement: none
+    limitations: ["Lab fixtures served over HTTP will fail this objective by design."]
+
+  - id: TC-AUTH-002
+    version: 1.0.0
+    title: Repeated failed logins are throttled or locked
+    objective_area: authentication
+    security_objective: >-
+      The application limits repeated failed authentication attempts (throttling,
+      progressive delay, CAPTCHA or temporary lockout) without enabling account denial of
+      service.
+    owasp: ["A07:2021", "API2:2023"]
+    cwe: ["CWE-307"]
+    prerequisites:
+      - Dedicated test account agreed with the client
+      - Written approval for a small, bounded number of failed attempts
+    expected_secure_behavior:
+      - After a documented threshold, further attempts are slowed or refused
+      - The control applies per account and per client
+    evidence_requirements:
+      - Approved attempt count and timestamps
+      - Response metadata showing the control engaging (status, Retry-After, message class)
+    review_method: analyst_manual
+    applicability:
+      feature_types: [login]
+      requires_password_field: true
+    approval_requirement: per_action_approval
+    limitations:
+      - Only a bounded, approved number of attempts may be made; never automated guessing.
+      - Protective controls observed by the workspace are respected, not bypassed.
+
+  - id: TC-AUTH-003
+    version: 1.0.0
+    title: Login errors do not reveal whether an account exists
+    objective_area: authentication
+    security_objective: >-
+      Failed logins for unknown and known accounts produce indistinguishable responses
+      (message, status and redirect).
+    owasp: ["A07:2021"]
+    cwe: ["CWE-204"]
+    prerequisites: ["One valid test account", "One clearly non-existent test identifier"]
+    expected_secure_behavior:
+      - Same generic error message and status for both cases
+    evidence_requirements:
+      - Sanitized response metadata for both attempts (no credential values recorded)
+    review_method: analyst_manual
+    applicability:
+      feature_types: [login]
+      requires_password_field: true
+    approval_requirement: analyst_session
+    limitations: ["Timing differences are out of scope for this baseline objective."]
+
+  - id: TC-AUTH-004
+    version: 1.0.0
+    title: Session cookies carry Secure, HttpOnly and SameSite attributes
+    objective_area: session
+    security_objective: >-
+      Cookies that identify an authenticated session are flagged Secure (on HTTPS),
+      HttpOnly and an appropriate SameSite value.
+    owasp: ["A05:2021", "A07:2021"]
+    cwe: ["CWE-614", "CWE-1004"]
+    prerequisites: ["Captured Set-Cookie metadata from login (names and flags only)"]
+    expected_secure_behavior:
+      - Session cookie has Secure, HttpOnly and SameSite=Lax or Strict
+    evidence_requirements:
+      - Recon cookie_attributes observations for the session cookie
+    review_method: evidence_review
+    applicability:
+      feature_types: [login, mfa]
+    approval_requirement: none
+    limitations: ["Cookie purpose is inferred from name and timing; confirm with the client."]
+
+  - id: TC-AUTH-005
+    version: 1.0.0
+    title: Session identifier is renewed at login
+    objective_area: session
+    security_objective: >-
+      A new session identifier is issued when authentication succeeds, so a
+      pre-authentication identifier cannot be reused after login.
+    owasp: ["A07:2021"]
+    cwe: ["CWE-384"]
+    prerequisites: ["Analyst-led login in the browser workspace"]
+    expected_secure_behavior:
+      - The session cookie set after login differs from any pre-login cookie
+    evidence_requirements:
+      - Cookie names/flags before and after login, plus analyst attestation of renewal
+    review_method: analyst_manual
+    applicability:
+      feature_types: [login, mfa]
+    approval_requirement: analyst_session
+    limitations: ["Cookie values are never captured; renewal is attested by the analyst."]
+
+  - id: TC-AUTH-006
+    version: 1.0.0
+    title: Multi-factor step cannot be skipped
+    objective_area: authentication
+    security_objective: >-
+      Resources behind login are unavailable until the second factor completes; a
+      session that only passed the first factor cannot reach authenticated pages.
+    owasp: ["A07:2021"]
+    cwe: ["CWE-287", "CWE-308"]
+    prerequisites: ["MFA step mapped", "Test account with MFA enrolled"]
+    expected_secure_behavior:
+      - Authenticated pages redirect to the MFA step until it is completed
+    evidence_requirements:
+      - Workspace navigation records showing the redirect after the first factor only
+    review_method: analyst_manual
+    applicability:
+      feature_types: [mfa]
+    approval_requirement: analyst_session
+    limitations: ["Covers flow enforcement only, not the strength of the second factor."]
+
+  - id: TC-AUTH-007
+    version: 1.0.0
+    title: Logout invalidates the server-side session
+    objective_area: session
+    security_objective: >-
+      After logout, the previous session can no longer access authenticated resources.
+    owasp: ["A07:2021"]
+    cwe: ["CWE-613"]
+    prerequisites: ["Logout mapped", "Authenticated workspace session"]
+    expected_secure_behavior:
+      - Authenticated resources refuse or redirect after logout
+    evidence_requirements:
+      - Navigation records before and after logout for the same resource
+    review_method: analyst_manual
+    applicability:
+      feature_types: [logout, login]
+    approval_requirement: analyst_session
+    limitations: ["The workspace closes its own context on logout; reuse is analyst-attested."]
+
+  - id: TC-AUTH-008
+    version: 1.0.0
+    title: Sessions expire after inactivity and an absolute lifetime
+    objective_area: session
+    security_objective: >-
+      Idle and absolute session timeouts are enforced server-side and are proportionate to
+      the data handled.
+    owasp: ["A07:2021"]
+    cwe: ["CWE-613"]
+    prerequisites: ["Client-stated session policy", "Authenticated workspace session"]
+    expected_secure_behavior:
+      - Expired sessions are refused (workspace records app_session_expired)
+    evidence_requirements:
+      - Workspace app-session-expiry audit events or navigation records
+    review_method: analyst_manual
+    applicability:
+      feature_types: [login, dashboard, user_profile]
+    approval_requirement: analyst_session
+    limitations: ["Long timeouts may exceed the engagement window."]
+
+  - id: TC-AUTH-009
+    version: 1.0.0
+    title: State-changing forms are protected against cross-site request forgery
+    objective_area: session
+    security_objective: >-
+      State-changing requests require an anti-CSRF token or equivalent (SameSite cookies,
+      origin checks) bound to the user's session.
+    owasp: ["A01:2021"]
+    cwe: ["CWE-352"]
+    prerequisites: ["State-changing form mapped"]
+    expected_secure_behavior:
+      - Forms include a per-session token field, or cookies are SameSite and origin-checked
+    evidence_requirements:
+      - Form schema (field names only) and cookie attribute observations
+    review_method: evidence_review
+    applicability:
+      feature_types: [login, user_profile, password_reset, business_workflow, privacy]
+      requires_state_changing_method: true
+    approval_requirement: none
+    limitations: ["Token values are never captured; presence is inferred from field names."]
+
+  # -------------------------------------------------------------------- password reset
+  - id: TC-PWR-001
+    version: 1.0.0
+    title: Reset tokens are single-use, unpredictable and short-lived
+    objective_area: password_reset
+    security_objective: >-
+      Password-reset tokens expire quickly, are invalid after first use, and are bound to
+      one account.
+    owasp: ["A07:2021"]
+    cwe: ["CWE-640"]
+    prerequisites:
+      - Reset flow mapped
+      - Test mailbox controlled by the analyst
+      - Approval to trigger reset emails for the test account
+    expected_secure_behavior:
+      - Reusing a consumed token fails
+      - Tokens older than the stated lifetime fail
+    evidence_requirements:
+      - Analyst notes with timestamps; token values are never stored
+    review_method: analyst_manual
+    applicability:
+      feature_types: [password_reset]
+    approval_requirement: per_action_approval
+    limitations: ["Token entropy is not measured; only lifecycle behaviour is reviewed."]
+
+  - id: TC-PWR-002
+    version: 1.0.0
+    title: Reset requests do not reveal registered accounts
+    objective_area: password_reset
+    security_objective: >-
+      The reset request returns the same response for registered and unregistered
+      identifiers.
+    owasp: ["A07:2021"]
+    cwe: ["CWE-204"]
+    prerequisites: ["Reset flow mapped", "Approval to submit reset requests for test identifiers"]
+    expected_secure_behavior:
+      - Identical message and status for both identifiers
+    evidence_requirements: ["Sanitized response metadata for both requests"]
+    review_method: analyst_manual
+    applicability:
+      feature_types: [password_reset]
+    approval_requirement: per_action_approval
+    limitations: ["Only test identifiers agreed with the client may be used."]
+
+  - id: TC-PWR-003
+    version: 1.0.0
+    title: Password reset ends existing sessions
+    objective_area: password_reset
+    security_objective: >-
+      Completing a password reset invalidates other active sessions of that account.
+    owasp: ["A07:2021"]
+    cwe: ["CWE-613"]
+    prerequisites: ["Two workspace sessions for the same test role", "Approval for reset"]
+    expected_secure_behavior:
+      - The other session is refused after the reset completes
+    evidence_requirements: ["Navigation records from the second session after reset"]
+    review_method: analyst_manual
+    applicability:
+      feature_types: [password_reset]
+    approval_requirement: per_action_approval
+    limitations: ["Requires the client's agreement to change the test account password."]
+
+  - id: TC-PWR-004
+    version: 1.0.0
+    title: Reset tokens are not exposed in URLs to third parties
+    objective_area: password_reset
+    security_objective: >-
+      Reset links do not leak tokens through query strings to third-party resources or
+      Referer headers.
+    owasp: ["A04:2021"]
+    cwe: ["CWE-598"]
+    prerequisites: ["Reset landing page mapped"]
+    expected_secure_behavior:
+      - Reset page loads no third-party resources, or sets a strict Referrer-Policy
+    evidence_requirements:
+      - Request metadata for the reset page (third-party requests, Referrer-Policy)
+    review_method: evidence_review
+    applicability:
+      feature_types: [password_reset]
+    approval_requirement: none
+    limitations: ["Query values are never captured; only parameter names are reviewed."]
+
+  # ----------------------------------------------------------------------- user profile
+  - id: TC-PRF-001
+    version: 1.0.0
+    title: Password change requires the current password
+    objective_area: user_profile
+    security_objective: >-
+      Changing the password (and other credentials) requires re-authentication with the
+      current password.
+    owasp: ["A07:2021"]
+    cwe: ["CWE-620"]
+    prerequisites: ["Password-change form mapped"]
+    expected_secure_behavior:
+      - The form includes a current-password field that the server enforces
+    evidence_requirements: ["Form schema showing current-password and new-password fields"]
+    review_method: evidence_review
+    applicability:
+      feature_types: [user_profile]
+      requires_password_field: true
+    approval_requirement: none
+    limitations: ["Server-side enforcement needs an approved analyst check to confirm."]
+
+  - id: TC-PRF-002
+    version: 1.0.0
+    title: Users cannot read or modify another user's profile
+    objective_area: user_profile
+    security_objective: >-
+      Profile resources are authorized per object; a user cannot access another user's
+      profile by changing an identifier.
+    owasp: ["A01:2021", "API1:2023"]
+    cwe: ["CWE-639"]
+    prerequisites:
+      - Two test roles/accounts in separate workspace sessions
+      - Object identifiers observed in mapped endpoints
+    expected_secure_behavior:
+      - Cross-account requests are refused (403/404) without data disclosure
+    evidence_requirements: ["Paired navigation records for both test accounts"]
+    review_method: analyst_manual
+    applicability:
+      feature_types: [user_profile]
+      requires_min_roles: 2
+      requires_object_identifier: true
+    approval_requirement: analyst_session
+    limitations: ["Only the client's test accounts may be used."]
+
+  - id: TC-PRF-003
+    version: 1.0.0
+    title: Profile updates ignore privileged attributes
+    objective_area: user_profile
+    security_objective: >-
+      Profile update endpoints only bind fields the user may change; role, ownership and
+      approval attributes cannot be set by the user.
+    owasp: ["API3:2023", "A01:2021"]
+    cwe: ["CWE-915"]
+    prerequisites: ["Profile update endpoint mapped", "Approval to submit profile updates"]
+    expected_secure_behavior:
+      - Unexpected privileged attributes are rejected or ignored
+    evidence_requirements: ["Analyst-recorded request description and response metadata"]
+    review_method: analyst_manual
+    applicability:
+      feature_types: [user_profile]
+      requires_state_changing_method: true
+    approval_requirement: per_action_approval
+    limitations: ["Changes the test account; requires client agreement."]
+
+  - id: TC-PRF-004
+    version: 1.0.0
+    title: Email address change requires re-verification
+    objective_area: user_profile
+    security_objective: >-
+      Changing the account email requires confirming ownership of the new address and
+      notifies the old one.
+    prerequisites: ["Email change flow mapped", "Test mailbox"]
+    expected_secure_behavior:
+      - The new address must be confirmed before it is used for login or recovery
+    evidence_requirements: ["Analyst notes with timestamps"]
+    review_method: analyst_manual
+    applicability:
+      feature_types: [user_profile]
+    approval_requirement: per_action_approval
+    limitations: ["No single CWE maps cleanly; deliberately left unreferenced."]
+
+  # ------------------------------------------------------------------ API authorization
+  - id: TC-API-001
+    version: 1.0.0
+    title: Object-level authorization on API resources
+    objective_area: api_authorization
+    security_objective: >-
+      Every API operation that takes an object identifier checks the caller is allowed to
+      access that specific object.
+    owasp: ["API1:2023", "A01:2021"]
+    cwe: ["CWE-639"]
+    prerequisites: ["Two test roles", "API endpoints with object identifiers mapped"]
+    expected_secure_behavior:
+      - Access to another principal's object is refused without disclosure
+    evidence_requirements: ["Paired request metadata for both roles"]
+    review_method: analyst_manual
+    applicability:
+      feature_types: [api, admin, user_profile]
+      requires_min_roles: 2
+      requires_object_identifier: true
+    approval_requirement: analyst_session
+    limitations: ["Limited to identifiers observed in mapping; no enumeration."]
+
+  - id: TC-API-002
+    version: 1.0.0
+    title: Function-level authorization for privileged operations
+    objective_area: api_authorization
+    security_objective: >-
+      Administrative or privileged functions are refused for ordinary roles regardless of
+      whether the UI exposes them.
+    owasp: ["API5:2023", "A01:2021"]
+    cwe: ["CWE-285"]
+    prerequisites: ["Privileged endpoint mapped", "Low-privilege test role"]
+    expected_secure_behavior:
+      - Low-privilege role receives 403 for privileged functions
+    evidence_requirements: ["Request metadata under the low-privilege role"]
+    review_method: analyst_manual
+    applicability:
+      feature_types: [admin, api]
+      requires_min_roles: 2
+    approval_requirement: analyst_session
+    limitations: ["Privileged endpoints in excluded scope are never requested."]
+
+  - id: TC-API-003
+    version: 1.0.0
+    title: API requires authentication where data is not public
+    objective_area: api_authorization
+    security_objective: >-
+      Non-public API operations refuse unauthenticated callers.
+    owasp: ["API2:2023", "A07:2021"]
+    cwe: ["CWE-306"]
+    prerequisites: ["API endpoints mapped with auth requirement observations"]
+    expected_secure_behavior:
+      - Unauthenticated requests receive 401/403 or a login redirect
+    evidence_requirements: ["Observed auth-requirement edges (basis observed) for API endpoints"]
+    review_method: evidence_review
+    applicability:
+      feature_types: [api]
+    approval_requirement: none
+    limitations: ["Inferred requirements do not count as evidence for a pass."]
+
+  - id: TC-API-004
+    version: 1.0.0
+    title: API responses do not over-expose object properties
+    objective_area: api_authorization
+    security_objective: >-
+      Responses include only the properties the caller needs and may see.
+    owasp: ["API3:2023"]
+    cwe: ["CWE-200"]
+    prerequisites: ["API responses captured in the workspace"]
+    expected_secure_behavior:
+      - No internal, secret or other-user fields in responses
+    evidence_requirements: ["Analyst review notes referencing captured evidence ids"]
+    review_method: analyst_manual
+    applicability:
+      feature_types: [api, user_profile]
+    approval_requirement: analyst_session
+    limitations: ["Response bodies are not stored by the workspace; review happens live."]
+
+  - id: TC-API-005
+    version: 1.0.0
+    title: API consumption is rate-limited
+    objective_area: api_authorization
+    security_objective: >-
+      The API limits request rates and payload sizes per client to prevent resource
+      exhaustion.
+    owasp: ["API4:2023"]
+    cwe: ["CWE-770"]
+    prerequisites: ["API endpoints mapped"]
+    expected_secure_behavior:
+      - Rate-limit headers or 429 responses are documented and observed
+    evidence_requirements: ["Protective-control observations (rate_limit) for the API origin"]
+    review_method: evidence_review
+    applicability:
+      feature_types: [api]
+    approval_requirement: none
+    limitations: ["The workspace never generates load to trigger limits."]
+
+  - id: TC-API-006
+    version: 1.0.0
+    title: CORS policy does not trust arbitrary origins with credentials
+    objective_area: api_authorization
+    security_objective: >-
+      Cross-origin access with credentials is limited to an explicit allowlist of trusted
+      origins.
+    owasp: ["A05:2021", "API8:2023"]
+    cwe: ["CWE-942"]
+    prerequisites: ["CORS headers observed on API responses"]
+    expected_secure_behavior:
+      - No wildcard or reflected origin combined with Allow-Credentials true
+    evidence_requirements: ["cors_header observations"]
+    review_method: evidence_review
+    applicability:
+      feature_types: [api]
+    approval_requirement: none
+    limitations: ["Only observed responses are reviewed; untested origins are unknown."]
+
+  # --------------------------------------------------------------------------- privacy
+  - id: TC-PRV-001
+    version: 1.0.0
+    title: Personal data is limited to what the feature needs
+    objective_area: privacy
+    security_objective: >-
+      Pages and API responses expose only the personal data required, and only to the
+      data subject or authorized staff.
+    owasp: ["A01:2021"]
+    cwe: ["CWE-359"]
+    prerequisites: ["Features handling personal data mapped"]
+    expected_secure_behavior:
+      - No unnecessary personal data in responses visible to the role
+    evidence_requirements: ["Analyst review notes referencing captured evidence ids"]
+    review_method: analyst_manual
+    applicability:
+      feature_types: [user_profile, privacy, api, admin]
+    approval_requirement: analyst_session
+    limitations: ["Data classification must come from the client."]
+
+  - id: TC-PRV-002
+    version: 1.0.0
+    title: Authenticated pages with personal data are not cached
+    objective_area: privacy
+    security_objective: >-
+      Responses containing personal data set Cache-Control to prevent storage in shared
+      or browser caches.
+    owasp: ["A04:2021"]
+    cwe: ["CWE-525"]
+    prerequisites: ["Authenticated pages captured"]
+    expected_secure_behavior:
+      - Cache-Control no-store (or private, no-cache) on personal-data responses
+    evidence_requirements: ["HTTP metadata observations with cache-control values"]
+    review_method: evidence_review
+    applicability:
+      feature_types: [user_profile, dashboard, privacy]
+    approval_requirement: none
+    limitations: ["Proxy behaviour outside the client's control is not assessed."]
+
+  - id: TC-PRV-003
+    version: 1.0.0
+    title: Third-party requests do not carry personal data
+    objective_area: privacy
+    security_objective: >-
+      Requests to third-party origins (analytics, telemetry, CDNs) from authenticated pages
+      do not include personal data or identifiers in URLs.
+    owasp: ["A04:2021"]
+    cwe: ["CWE-359"]
+    prerequisites: ["Third-party references mapped (trust boundary third_party)"]
+    expected_secure_behavior:
+      - No personal data in third-party request URLs; documented data processors only
+    evidence_requirements: ["Blocked/observed third-party request metadata (names only)"]
+    review_method: evidence_review
+    applicability:
+      feature_types: [user_profile, dashboard, privacy, content]
+    approval_requirement: none
+    limitations: ["The workspace blocks third-party requests, so only intent is visible."]
+
+  - id: TC-PRV-004
+    version: 1.0.0
+    title: Data export and deletion require an authenticated, re-verified user
+    objective_area: privacy
+    security_objective: >-
+      Data subject request functions (export, deletion) require authentication and
+      confirmation, and only act on the requester's data.
+    owasp: ["A01:2021"]
+    cwe: ["CWE-862"]
+    prerequisites: ["Privacy functions mapped", "Approval to trigger an export for a test account"]
+    expected_secure_behavior:
+      - Unauthenticated or cross-account requests are refused
+    evidence_requirements: ["Auth-requirement observations and analyst notes"]
+    review_method: analyst_manual
+    applicability:
+      feature_types: [privacy]
+    approval_requirement: per_action_approval
+    limitations: ["Deletion must only ever target a disposable test account."]
+
+  # ----------------------------------------------------------------- business workflow
+  - id: TC-BIZ-001
+    version: 1.0.0
+    title: Workflow steps cannot be skipped or reordered
+    objective_area: business_workflow
+    security_objective: >-
+      Multi-step business flows enforce their step order server-side.
+    owasp: ["A04:2021"]
+    cwe: ["CWE-841"]
+    prerequisites: ["Workflow mapped (inferred or analyst-confirmed)", "Approval to run the flow"]
+    expected_secure_behavior:
+      - Requesting a later step directly is refused or returns to the correct step
+    evidence_requirements: ["Navigation records for the attempted out-of-order step"]
+    review_method: analyst_manual
+    applicability:
+      feature_types: [business_workflow, registration, password_reset]
+      requires_state_changing_method: true
+    approval_requirement: per_action_approval
+    limitations: ["Only flows agreed with the client may be exercised."]
+
+  - id: TC-BIZ-002
+    version: 1.0.0
+    title: Sensitive business flows resist automated abuse
+    objective_area: business_workflow
+    security_objective: >-
+      Flows with business impact (purchases, transfers, sign-ups) limit automation through
+      rate controls or similar mechanisms.
+    owasp: ["API6:2023"]
+    cwe: ["CWE-799"]
+    prerequisites: ["Business flow mapped"]
+    expected_secure_behavior:
+      - Documented controls limit interaction frequency
+    evidence_requirements: ["Client documentation or protective-control observations"]
+    review_method: documentation_review
+    applicability:
+      feature_types: [business_workflow, registration]
+    approval_requirement: none
+    limitations: ["No automated traffic is generated to test the control."]
+
+  - id: TC-BIZ-003
+    version: 1.0.0
+    title: Business values are validated server-side
+    objective_area: business_workflow
+    security_objective: >-
+      Prices, quantities, limits and similar values are validated on the server, not only
+      in client-side code.
+    owasp: ["A04:2021"]
+    cwe: ["CWE-602"]
+    prerequisites: ["Business flow form mapped", "Approval for a test transaction"]
+    expected_secure_behavior:
+      - Server rejects values outside the permitted range
+    evidence_requirements: ["Analyst-recorded description and response metadata"]
+    review_method: analyst_manual
+    applicability:
+      feature_types: [business_workflow]
+      requires_state_changing_method: true
+    approval_requirement: per_action_approval
+    limitations: ["Test transactions must be reversible or explicitly approved."]
+
+  # -------------------------------------------------------------------- configuration
+  - id: TC-CFG-001
+    version: 1.0.0
+    title: Authenticated pages send framing and content security headers
+    objective_area: configuration
+    security_objective: >-
+      Pages showing user data set a Content-Security-Policy and frame-ancestors (or
+      X-Frame-Options) to limit injection impact and clickjacking.
+    owasp: ["A05:2021"]
+    cwe: ["CWE-1021"]
+    prerequisites: ["Authenticated pages captured"]
+    expected_secure_behavior:
+      - CSP present; framing restricted
+    evidence_requirements: ["security_header observations for the pages"]
+    review_method: evidence_review
+    applicability:
+      feature_types: [dashboard, user_profile, login, admin]
+    approval_requirement: none
+    limitations: ["Header presence is not CSP effectiveness."]

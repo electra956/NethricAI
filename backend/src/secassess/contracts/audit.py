@@ -45,6 +45,9 @@ class AuditAction(StrEnum):
     BROWSER_SESSION = "browser.session"
     BROWSER_REQUEST = "browser.request"
     PROTECTIVE_CONTROL = "protective_control.observed"
+    # Phase 4: mapping and coverage.
+    MAPPING_CORRECTED = "mapping.corrected"
+    COVERAGE_UPDATED = "coverage.updated"
 
 
 class AuditEvent(FrozenModel):

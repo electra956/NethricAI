@@ -263,3 +263,53 @@ class EvidenceBlobRow(Base):
     size_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
     data: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+# ------------------------------------------------------------- Phase 4: mapping/coverage
+class MappingCorrectionRow(Base):
+    """Append-only analyst corrections (never updated or deleted)."""
+
+    __tablename__ = "mapping_corrections"
+
+    id: Mapped[str] = mapped_column(String(128), primary_key=True)
+    project_id: Mapped[str] = mapped_column(
+        String(128), ForeignKey("projects.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    engagement_id: Mapped[str] = mapped_column(String(128), index=True, nullable=False)
+    record_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class CoverageRecordRow(Base):
+    """Current coverage state per (engagement, feature, test case)."""
+
+    __tablename__ = "coverage_records"
+    __table_args__ = (
+        UniqueConstraint("project_id", "engagement_id", "feature_id", "test_case_id",
+                         name="uq_coverage_pair"),
+    )
+
+    pk: Mapped[str] = mapped_column(String(512), primary_key=True)
+    project_id: Mapped[str] = mapped_column(
+        String(128), ForeignKey("projects.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    engagement_id: Mapped[str] = mapped_column(String(128), index=True, nullable=False)
+    feature_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    test_case_id: Mapped[str] = mapped_column(String(32), nullable=False)
+    state: Mapped[str] = mapped_column(String(32), nullable=False)
+    record_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class CoverageEventRow(Base):
+    """Append-only history of coverage transitions."""
+
+    __tablename__ = "coverage_events"
+
+    seq: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    pair_pk: Mapped[str] = mapped_column(String(512), index=True, nullable=False)
+    project_id: Mapped[str] = mapped_column(
+        String(128), ForeignKey("projects.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    record_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

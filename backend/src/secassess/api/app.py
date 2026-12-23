@@ -34,6 +34,7 @@ from secassess.api.auth import (
     hash_password,
     verify_password,
 )
+from secassess.api.mapping_routes import register_mapping_routes
 from secassess.api.platform import Platform, build_platform
 from secassess.api.recon_routes import register_recon_routes
 from secassess.api.schemas import (
@@ -1175,6 +1176,8 @@ def create_app(core: Core | None = None, platform: Platform | None = None) -> Fa
 
     # Phase 3: capability enablement, Recon Agent and analyst-led browser workspace.
     register_recon_routes(app, plat, current_user, require_project)
+    # Phase 4: application graph, feature tree, test-case catalog and coverage.
+    register_mapping_routes(app, plat, current_user, require_project)
 
     return app
 

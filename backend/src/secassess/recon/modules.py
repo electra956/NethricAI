@@ -338,6 +338,8 @@ def content_endpoints(records: Iterable[InventoryRecord]) -> list[ObservationDra
                         "field_names": tuple(f.name for f in form.fields),
                         "field_types": tuple(f.type for f in form.fields),
                         "has_password_field": any(f.type == "password" for f in form.fields),
+                        "field_autocomplete": tuple(f.autocomplete or "" for f in form.fields),
+                        "field_required": tuple("1" if f.required else "0" for f in form.fields),
                     },
                 )
             )

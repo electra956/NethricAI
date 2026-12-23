@@ -121,6 +121,18 @@ def describe_set_cookie(raw: str) -> str:
     return "; ".join([name, *dict.fromkeys(flags)])
 
 
+def _sanitize_location(value: str) -> str:
+    """Absolute or relative redirect target, minus credentials, fragment, query values."""
+    loc = sanitize_url(value)
+    if loc is not None:
+        return loc.url
+    if value.startswith("/") and not value.startswith("//"):
+        rel = sanitize_url(value, base="http://relative.invalid")
+        if rel is not None:
+            return rel.url.removeprefix("http://relative.invalid")
+    return OMITTED
+
+
 def _clip(value: str) -> str:
     return redact_text(value[:MAX_HEADER_VALUE_LEN])[0]
 
@@ -133,8 +145,7 @@ def sanitize_response_headers(headers: Mapping[str, str]) -> dict[str, str]:
         if name == "set-cookie":
             out[name] = " | ".join(describe_set_cookie(v) for v in value.split("\n") if v.strip())
         elif name == "location":
-            loc = sanitize_url(value)
-            out[name] = loc.url if loc else OMITTED
+            out[name] = _sanitize_location(value)
         elif name == "www-authenticate":
             out[name] = _clip(value.split(" ", 1)[0])  # scheme only, never params
         elif name in NEVER_VALUE_HEADERS:

@@ -1,0 +1,130 @@
+{
+  "catalog_id": "secassess-baseline",
+  "test_cases": {
+    "TC-API-001": {
+      "digest": "f508c0461a78bb5a75daff20b126ac16cb55ce4b7d8c40caf9d087c3f9affdb5",
+      "version": "1.0.0"
+    },
+    "TC-API-002": {
+      "digest": "41b7eb1709cf5a15583004c7026cd8ecb3ff65eea9e69031ed19f35b450baf73",
+      "version": "1.0.0"
+    },
+    "TC-API-003": {
+      "digest": "bfc1d3c0d1733c45fb9ca666858443b50dd36cd0dc0ac33d7a9bc73ab2224e45",
+      "version": "1.0.0"
+    },
+    "TC-API-004": {
+      "digest": "88b8a142db1e5dcd9c9c0090ebc48e6598965e591841e6df4593ca81bf018b94",
+      "version": "1.0.0"
+    },
+    "TC-API-005": {
+      "digest": "8fe7a1713288c36e605f314a0ae382213cc6ffa043373a285b927e7de3501fde",
+      "version": "1.0.0"
+    },
+    "TC-API-006": {
+      "digest": "0dd766e9f6ba09bff30d1fcc0105b19a04b21c4aa841cd10c39c65b87a272e62",
+      "version": "1.0.0"
+    },
+    "TC-AUTH-001": {
+      "digest": "43cec9283e6412d5b1b5fad3decd38e3ed0199c90fd603bbf0a368e0d6dfb3bb",
+      "version": "1.0.0"
+    },
+    "TC-AUTH-002": {
+      "digest": "9b7f19103c6c7c453bf1abec9edf0212a90d2d097c386d21c4b91f78d6a6ebfa",
+      "version": "1.0.0"
+    },
+    "TC-AUTH-003": {
+      "digest": "82360c08e96a6518e604c6b6140b66abd90977f27ba5ab8cee6a1ec3d56dc4b8",
+      "version": "1.0.0"
+    },
+    "TC-AUTH-004": {
+      "digest": "04488b480cec3881a583c70d087bd3ef0e8c5910992c0e46858a2aa944392f45",
+      "version": "1.0.0"
+    },
+    "TC-AUTH-005": {
+      "digest": "40ec6829799377df14283593142d55e49812ebd49bc223481c33467ffdc59cca",
+      "version": "1.0.0"
+    },
+    "TC-AUTH-006": {
+      "digest": "26b629574829ecefa8d6aa455c6a61e1ead30558988ef2eea1404f4c478326dc",
+      "version": "1.0.0"
+    },
+    "TC-AUTH-007": {
+      "digest": "53239fb440ef15a58eb4beee7d27a22ec42e83bc7afe5cb6bb09489ec3c31883",
+      "version": "1.0.0"
+    },
+    "TC-AUTH-008": {
+      "digest": "dc58d8b58458c74fbd76f05b515d6bd63bea8328bc4eae455ebf236b2e0569a2",
+      "version": "1.0.0"
+    },
+    "TC-AUTH-009": {
+      "digest": "4def017a61622372bc370dd8c48118a6d9f42941731624a90837fed0f58bc474",
+      "version": "1.0.0"
+    },
+    "TC-BIZ-001": {
+      "digest": "02ff4c178a8ed9bf8639b6aa62fe21dc1f2a0d642373254bb34c33fc92ec6346",
+      "version": "1.0.0"
+    },
+    "TC-BIZ-002": {
+      "digest": "8bf6402fbf5620774cf5688255b64079cb4ba42d70828cfe0b5c0fe3e5739f5e",
+      "version": "1.0.0"
+    },
+    "TC-BIZ-003": {
+      "digest": "75fe6c67e50e532040b5cf9e624bbc3be69db8b47c793327e21b0f34b2d78176",
+      "version": "1.0.0"
+    },
+    "TC-CFG-001": {
+      "digest": "531fcc8cbd8a8eed535226ed7a736749a7db6e807aff07055d93aa0aaa43bc88",
+      "version": "1.0.0"
+    },
+    "TC-PRF-001": {
+      "digest": "f4edf8b9ec73f6e620dc66b8829adc3e6a6fa81b9d177d347692b72bcd455355",
+      "version": "1.0.0"
+    },
+    "TC-PRF-002": {
+      "digest": "df607d7b227c4cc77b240f83ecee68479e390b846cbfc394e27b15c478e6190b",
+      "version": "1.0.0"
+    },
+    "TC-PRF-003": {
+      "digest": "fac8fadb27a2ac231b447cbb529ef5d983946c1fe12903765f45109c69580fe7",
+      "version": "1.0.0"
+    },
+    "TC-PRF-004": {
+      "digest": "59d11e3d03df84d8f7f41abeaf5e62fe320d1cb4aec3bcd5e0515bd3be24cde1",
+      "version": "1.0.0"
+    },
+    "TC-PRV-001": {
+      "digest": "4e5cfe0ae489363f70ddf376045d89f7907ddb14b80d55b723446aa96f2c57c3",
+      "version": "1.0.0"
+    },
+    "TC-PRV-002": {
+      "digest": "5f30821bd7f8ba34b5d6b36496b735ce5ff81b6f7d09f4b1007bb24b1a02a6d0",
+      "version": "1.0.0"
+    },
+    "TC-PRV-003": {
+      "digest": "1beb1210c575b50e1491b03f4767f81d2d1a0470dcc61bf42e65fe673748dd38",
+      "version": "1.0.0"
+    },
+    "TC-PRV-004": {
+      "digest": "8798296354c3f6d8a58a8d2acd951d4ce3e5641c4020aed43243f4e6ad24269c",
+      "version": "1.0.0"
+    },
+    "TC-PWR-001": {
+      "digest": "8a77b07403da038a5cf173f3964a220cea00be02d8f6a1cc90a4bcb2cb5f1180",
+      "version": "1.0.0"
+    },
+    "TC-PWR-002": {
+      "digest": "126c7914eb64bae476339143c1e3ea96a294a5227d38a88627521b706bac3529",
+      "version": "1.0.0"
+    },
+    "TC-PWR-003": {
+      "digest": "60ccddef2216dfcaa4e50bc81a0d28b2d7613244d4555a8e412e61c76b79c8c5",
+      "version": "1.0.0"
+    },
+    "TC-PWR-004": {
+      "digest": "a0ee6ed07b0a1c4a49e54973d7cf2aacf62a96fcc85523b7f7ae9d4e5f47d70e",
+      "version": "1.0.0"
+    }
+  },
+  "version": "1.0.0"
+}
