@@ -412,6 +412,19 @@ class RegistryService:
             raise RegistryAccessError(
                 "Content digest mismatch; refusing to approve tampered entry."
             )
+        if (existing.metadata_json or {}).get("derived_from_knowledge") and (
+            actor.id == existing.created_by
+        ):
+            self._audit.append(
+                actor=actor,
+                action=AuditAction.REGISTRY_DENIED,
+                outcome="denied",
+                subject_id=f"{kind}:{entry_id}@{version}",
+                details={"reason": "knowledge_derived_entries_need_independent_review"},
+            )
+            raise RegistryAccessError(
+                "Knowledge-derived entries must be reviewed by someone other than the proposer."
+            )
         updated = self._repo.mark_reviewed(
             kind=kind, entry_id=entry_id, version=version, reviewer_id=actor.id, status="reviewed"
         )

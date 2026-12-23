@@ -1,112 +1,127 @@
 # Phase handoff
 
-## Current phase: 4 (Application Mapping & Test Case Foundation): **checkpoint passed** (Docker/PostgreSQL host blocker carried over)
-Date: 2026-12-22. **Stop at the Phase 4 checkpoint. Do not start Phase 5 without owner approval.**
+## Current phase: 5 (RAG, GraphRAG & Reviewed Cross-Run Memory): **checkpoint passed with stated infrastructure limitations**
+Date: 2026-12-23. **Stop at the Phase 5 checkpoint. Do not start Phase 6 without owner approval.**
 
-Phase 4 follows the owner's Phase 4 prompt, which replaces the earlier roadmap's Phase 4
-(agents/LangGraph). That work moves to Phase 5; see ADR-020 and `docs/roadmap.md`.
+Phase 5 follows the owner's Phase 5 prompt (ADR-025). The agents/LangGraph phase moves to
+Phase 6; see `docs/roadmap.md`.
 
 ### Verification (real output)
 | Command | Result |
 |---|---|
-| `backend\.venv\Scripts\python.exe -m pytest -o addopts="" -q -p no:warnings` | **226 passed** (200 Phase 1–3 + 26 Phase 4) |
-| `backend\.venv\Scripts\python.exe -m mypy --config-file backend\pyproject.toml backend\src` | `Success: no issues found in 83 source files` |
+| `backend\.venv\Scripts\python.exe -m pytest -o addopts="" -q -p no:warnings` | **249 passed** (226 Phase 1–4 + 23 Phase 5), 153s |
+| `backend\.venv\Scripts\python.exe -m mypy --config-file backend\pyproject.toml backend\src` | `Success: no issues found in 98 source files` |
 | `uv run --no-sync ruff check src tests scripts` (in `backend/`) | `All checks passed!` |
-| `npm --prefix frontend run build` | `tsc -b && vite build`: 0 errors |
-| Alembic `0003_phase4_mapping` upgrade/downgrade (SQLite) | ok |
-| UI check | `backend/scripts/phase4_seed_demo.py` seeded a DB through the real API with real Chromium. Backend + Vite served it, and headless Chromium screenshots showed the feature tree, React Flow graph, feature detail and coverage matrix rendering correctly. |
+| `npm --prefix frontend run build` | 0 errors |
+| Alembic `0004_phase5_knowledge` (SQLite) | upgrade, downgrade and re-upgrade OK |
+| Alembic `0004` rendered offline for PostgreSQL | emits `CREATE EXTENSION IF NOT EXISTS vector` and `embedding vector` |
+| UI check | Demo DB seeded through the API, served, screenshotted with headless Chromium: Knowledge Hub and feature-panel references render |
 
-**Mapping accuracy:**
-- Lab fixture: features 18/18, auth requirements 7/7, login workflow correct.
-- Held-out corpus (not used for tuning): **28/32 = 0.875**. Errors are listed in
-  `docs/acceptance/phase-4.md`.
-- Criteria D1–D14 are mapped to evidence in that same file.
+**Retrieval quality** (local embeddings, small hand-made corpus):
+- **Labelled queries:** MRR **1.0** on 6 queries.
+- **Objective references:** the exact expected source for 6 objectives, and *no*
+  reference for 3 objectives that have no matching source.
 
-### Delivered in Phase 4
-- **Application graph** (`secassess/mapping/`, `contracts/mapping.py`):
-  - **Nodes and edges:** 12 node kinds (feature, page, asset, endpoint, HTTP method, form,
-    schema field, role, workflow, auth requirement, evidence, trust boundary) and 15 edge
-    kinds. IDs are stable (hash of project, engagement, kind, key).
-  - **Basis:** every item is marked `observed`, `inferred` or `analyst`. Inferences carry
-    the rule id, a rationale and a confidence.
-  - **Auth requirements:** marked observed only when demonstrated; otherwise inferred at
-    low confidence.
-  - **Trust zones:** public, authenticated, third_party, excluded.
-  - **Captures:** tampered browser captures are excluded with a warning.
-- **Analyst corrections:**
-  - Six kinds: set type, rename, create feature, assign, set auth requirement, reject
-    inference.
-  - Append-only, audited (`mapping.corrected`), humans with the analyst role only.
-  - They can never override observed facts.
-- **Feature tree / detail:** categories → features. Each feature shows its endpoints and
-  methods (with observed statuses), pages, schema-only forms, roles, auth requirements with
-  their basis, workflows, evidence ids, and mapped test cases with coverage.
-- **Test-case catalog** (`coverage/catalog/baseline.yaml` v1.0.0):
-  - 31 review objectives across login/session, password reset, profile, API authorization,
-    privacy, business workflow and configuration.
-  - OWASP/CWE references are included only where clear, and some cases are deliberately
-    unreferenced.
-  - The schema forbids payload fields, and `baseline.lock.json` forces a version bump on
-    any content change.
-- **Mapping service:** feature type → applicable cases. A case is `conditional` when a
-  prerequisite (password field, ≥2 roles, object identifiers, state-changing method) was
-  not observed.
-- **Coverage:**
-  - Nine states with an explicit transition table, humans only.
-  - `passed`/`failed` need a reason and engagement evidence that still verifies.
-  - Per-action-approval cases need an independent `action_approver`; isolated-lab-only
-    cases are refused outside a lab.
-  - The effective state downgrades to `inconclusive` when evidence stops verifying or the
-    case changes.
-  - Coverage and pass rate are reported with numerators and denominators. History and
-    audit (`coverage.updated`) are kept.
-- **API** (`api/mapping_routes.py`): graph, feature tree, feature detail, corrections,
-  test cases, coverage matrix, transitions and history. Cross-project requests return 404.
-- **Frontend** (`frontend/src/components/mapping/`, `@xyflow/react` 12): a "Mapping &
-  Coverage" view with the expandable tree, the React Flow graph, the feature panel
-  (coverage controls, corrections) and the coverage matrix.
-  - Graph: layered layout, basis-styled nodes and edges (dashed = inferred), focus on the
-    selected feature.
-- **Persistence:** `mapping_corrections`, `coverage_records`, `coverage_events` (migration 0003).
+Criteria E1–E16 are mapped to evidence in `docs/acceptance/phase-5.md`.
+
+### Delivered in Phase 5
+- **Knowledge Hub** (`secassess/knowledge/hub.py`):
+  - **Collections:** GLOBAL, PROJECT or PRIVATE, each revocable.
+  - **Documents:** books, PDFs, personal notes, checklists, research, SOPs and agent
+    skills, uploaded as declared PDF, Markdown or text.
+  - **Parsing:** bounded and safe (format/bytes mismatch refused, encrypted PDFs refused,
+    page/char limits).
+  - **Indexing:** page/line/section-aware chunks; indexing jobs; exact and near-duplicate
+    detection; re-indexing when the embedding model changes (stale chunks excluded until
+    then).
+  - **Deletion:** tombstones; chunks, vectors, encrypted bytes and derived relationships
+    are removed.
+  - **Approval:** reviewer ≠ uploader; the owner approves private notes.
+- **Hybrid retrieval:**
+  - Permission filtered in SQL before ranking, then cosine + BM25 fused by reciprocal rank.
+  - Each hit carries a citation (document, sha256, chunk, page/lines/section, quote), and
+    citations can be re-validated (revocation, edits and forged quotes are detected).
+  - Instruction-like text is flagged.
+- **Embeddings:** local deterministic hashing embedder by default; OpenAI-compatible and
+  Ollama adapters. The external-processing gate covers indexing *and* queries.
+- **pgvector:** `EmbeddingVector` (pgvector on PostgreSQL, JSON on SQLite) with the
+  PostgreSQL candidate query; no new database dependency.
+- **Security knowledge graph** (`knowledge/graph.py`):
+  - Seeded from the reviewed catalog: test cases, CWE weaknesses, OWASP concepts, objective
+    areas, methodologies.
+  - Rule-based extraction from approved documents creates CANDIDATE relationships that
+    need reviewer approval.
+  - Optional `Neo4jMirror` (approved items only, parameterised Cypher, `K*` labels).
+  - Separate from the application graph.
+- **Source grounding** (`knowledge/grounding.py`):
+  - Each test case gets graph-linked and precise hybrid references, permission-filtered
+    per user.
+  - Shown on every test case in the feature detail (API + UI) and at
+    `GET /api/v1/testcases/{id}/references`.
+  - Injection-flagged chunks are never offered as references.
+- **Agents:** knowledge collections are assigned per agent and project. A private
+  collection can be assigned only by its owner. `build_agent_context` fences and cites
+  retrieved text.
+- **Skill Registry:**
+  - Approved `agent_skill` documents become *draft* skill versions with source references
+    (no capabilities, `grants_authority=False`).
+  - Existing skills can get grounded draft versions.
+  - The registry now refuses self-review of knowledge-derived entries.
+- **Memory** (`knowledge/memory.py`):
+  - Human-written, project-scoped, private by default.
+  - Reviewed: project visibility needs an independent reviewer.
+  - Versioned (supersede), revocable, tied to the source engagement/run and to verified
+    evidence.
+  - Payload and evasion content is refused.
+  - Recalled historical findings require *current* evidence from a later engagement and
+    are never auto-confirmed.
+- **API** `api/knowledge_routes.py`; **UI** `frontend/src/components/knowledge/KnowledgeHubView.tsx`
+  (collections, upload, review/revoke/re-index/delete, cited search, relationship review,
+  memory).
+- **Persistence:** migration `0004` (collections, documents, chunks, encrypted blobs, jobs,
+  assignments, KG nodes/edges, memory).
+- **Dependencies:** `pypdf` (runtime); `neo4j` (optional extra `graph`).
 
 ### Changes to earlier-phase code
-- **ADR-024 bug fix (Phase 1 latent):**
-  - The problem: `FrozenModel` digests depended on `PYTHONHASHSEED` whenever a model held a
-    multi-element set. Pinned engagement digests therefore did not survive a restart (the
-    policy failed closed, but wrongly).
-  - The fix: set-valued fields now serialize sorted, and a cross-process regression test
-    was added.
-  - Consequence: engagements pinned by earlier builds in an existing database need
-    re-approval.
-- `recon/sanitize.py`: relative `Location` headers are kept (query values stripped), so
-  redirects to login are recognised as observed auth requirements.
-- `recon/modules.py`: form observations add `field_autocomplete` / `field_required`
-  (additive).
-- `evidence/integrity.py`: `read_verified()` returns bytes only if they still match their
-  SHA-256.
-- `.gitignore`: local demo artefacts (`*.keys`, demo/dev SQLite files).
+- `registries/service.py`: knowledge-derived entries cannot be reviewed by their proposer
+  (additive check).
+- `api/mapping_routes.py`: feature detail test cases include `references`.
+- `api/platform.py`: knowledge services wired in; the KG is seeded at startup in one
+  transaction.
 
 ### Shipped safety state (unchanged)
-- `workers_enabled=False` by default, `active_validation_enabled=False`.
-- All capabilities start disabled; an admin enables them.
-- Mapping and coverage perform no network activity and trigger no actions.
+- Workers are disabled by default; active validation is disabled; capabilities start
+  disabled.
+- External processing is off by default, and the default embedder is local.
 
 ### Open items / blockers
-1. **Docker & PostgreSQL** not installed (carried over); Phase 4 tables are tested on SQLite only.
-2. **Classifier generalisation:** 0.875 on the held-out corpus. The misses are OAuth/session
-   routes and account deletion. The rules are deterministic and versioned; model-assisted
-   inference (Phase 5) must keep the `inferred` basis and the analyst-correction path.
-3. **Search, file upload, registration** have no or few baseline objectives, and a search
-   feature currently maps to 0 cases. Extending the catalog needs a version bump.
-4. **Coverage evidence picker** offers the feature's evidence ids only; analysts cannot yet
-   attach free-text review notes as evidence (notes go in the reason).
-5. The graph is rebuilt per request (fine at fixture scale; cache by observation and
-   correction digest if engagements grow large).
-6. Carried over: egress proxy, `mapping.http_fetch` handler, uv trampoline notice, missing
-   original source documents (ADR-001), Starlette `httpx2` deprecation warning.
+1. **Not installed on this workstation: PostgreSQL/pgvector, Neo4j, Tesseract, Docker.**
+   - **pgvector:** the DDL was verified offline and the query compiled; neither ran live.
+   - **HNSW/IVF index:** an ANN index needs a fixed dimension per model and has not been
+     created.
+   - **Neo4j:** tested against a fake driver only.
+   - **OCR:** only the engine interface exists. Pages without a text layer are reported as
+     a limitation.
+2. **Hashing embeddings are lexical**, not semantic. Grounding thresholds are calibrated
+   to this corpus and must be re-calibrated for a real embedding model (ADR-027). The
+   relevance set is tiny (6 queries).
+3. **Scale:** the portable search scores up to 20,000 candidate chunks in Python per
+   query, and feature detail computes references per test case on each request. Fine at
+   fixture scale; on PostgreSQL use the pgvector candidate query, and cache references
+   for large engagements.
+4. **Parsing isolation:** pypdf runs in-process with size and page limits. A malicious PDF
+   could still be slow; a separate sandboxed parsing worker is recommended before
+   accepting untrusted uploads at scale.
+5. **Knowledge blob key:** without `SECASSESS_MASTER_KEY`, a random key is generated per
+   process, so stored bytes (re-indexing only) are unreadable after a restart. Production
+   must set the key.
+6. **UI:** analysts see review buttons they are not allowed to use (the backend refuses
+   with 403). The memory UI covers propose/review only; revalidation is API-only.
+7. **Carried over:** egress proxy, `mapping.http_fetch` handler, uv trampoline notice,
+   missing original source documents (ADR-001), Starlette `httpx2` deprecation warning.
 
-### Next phase (5), once approved
-Agents and workflows (moved from the old Phase 4): a LangGraph planner proposing
-`ActionRequest`s from observations and uncovered coverage pairs, a prompt review workflow,
-model-assisted classification as `basis=inferred` with analyst correction, and redacted
-opt-in tracing.
+### Next phase (6), once approved
+Agents and workflows: a LangGraph planner proposing `ActionRequest`s from observations,
+uncovered coverage pairs and *assigned, cited* knowledge via `build_agent_context`; a
+prompt review workflow; model-assisted classification as `basis=inferred`; redacted
+opt-in tracing; and an evaluation suite (prompt injection over the Phase 5 corpus).

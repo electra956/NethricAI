@@ -242,3 +242,75 @@ policy service failed closed (`ENGAGEMENT_DIGEST_MISMATCH`), but wrongly.
 **Consequence:** digests of models with multi-element sets change once. Engagements pinned by
 earlier builds in an existing database will fail closed and must be re-approved (a new
 version). Phase 1–3 test suites pass unchanged. A cross-process regression test was added.
+
+### ADR-025 · 2026-12-23 · Accepted · Phase 5 redefined: RAG, GraphRAG and reviewed memory
+**Decision:** Per the owner's Phase 5 prompt, Phase 5 delivers the Knowledge Hub,
+permission-filtered hybrid retrieval with citations, an optional Neo4j-backed security
+knowledge graph, agent knowledge assignments, reviewed cross-run memory, source-grounded
+references for feature security objectives, and knowledge-derived skill proposals. The
+agents/LangGraph phase (formerly "Phase 5" after ADR-020) moves to Phase 6.
+
+### ADR-026 · 2026-12-23 · Accepted · pgvector without a new dependency; portable search path
+**Decision:** Embeddings are stored in an `EmbeddingVector` column: pgvector `vector` on
+PostgreSQL (migration `0004` runs `CREATE EXTENSION IF NOT EXISTS vector`) and JSON
+elsewhere. The column has no fixed dimension so several models can coexist; an HNSW index
+needs a fixed dimension and must be created per model at deployment. Retrieval scores
+candidates in Python (cosine + BM25, fused by reciprocal rank) after **permission
+filtering in SQL**. `KnowledgeHub.pg_candidate_sql()` holds the PostgreSQL candidate query
+(`<=>` + `to_tsvector`).
+**Limitation:** PostgreSQL is not installed on the Phase 5 workstation. The pgvector DDL was
+verified by offline rendering, and the query by compilation only; neither ran live. The
+portable path scans at most 20,000 candidate chunks per query.
+
+### ADR-027 · 2026-12-23 · Accepted · Local deterministic embeddings by default
+**Decision:** The default `HashingEmbedder` (signed feature hashing of words, bigrams and
+character trigrams; 512 dimensions) runs locally and deterministically. OpenAI-compatible
+and Ollama adapters live in `secassess/models/embeddings.py` (the only httpx package,
+ADR-012). An adapter is *external* unless its endpoint is loopback. Chunks record their
+embedding model; chunks from another model are excluded until re-indexed.
+**Consequence:** Hashing embeddings capture lexical, not semantic, similarity. Grounding
+thresholds were calibrated on the Phase 5 corpus and must be re-calibrated for another
+model.
+
+### ADR-028 · 2026-12-23 · Accepted · Knowledge permissions, privacy and external processing
+**Decision:**
+- **Collections:** GLOBAL (admins create; reviewers approve), PROJECT (members) or PRIVATE
+  (owner only; admins do not override).
+- **Retrievability:** only APPROVED documents in ACTIVE collections, filtered before
+  ranking. Revocation and deletion apply immediately; deletion removes chunks, vectors,
+  encrypted bytes and derived relationships, leaving a tombstone.
+- **Approval:** a reviewer/admin other than the uploader, except for private notes, which
+  the owner approves.
+- **External embedding:** refused for private collections, for collections without
+  `allow_external_embedding`, and for projects without external processing. That includes
+  *queries*: vector search is disabled rather than sending a query out.
+- **Storage:** original bytes are Fernet-encrypted with a key derived separately from the
+  master key; stored chunk text is redacted.
+- **Agents:** agents read only collections explicitly assigned to them for a project, and
+  a private collection can be assigned only by its owner.
+
+### ADR-029 · 2026-12-23 · Accepted · Security knowledge graph with a review gate; Neo4j optional
+**Decision:** The knowledge graph lives in `kg_nodes` and `kg_edges`, separate from the
+application graph. Relationships seeded from the reviewed catalog are APPROVED
+(`seed:catalog@…`). Relationships extracted from approved documents (CWE, OWASP and
+test-case mentions) are CANDIDATE until a human reviewer approves them, and only approved
+edges are used for grounding or mirrored. `Neo4jMirror` (optional `graph` extra) writes
+approved items with parameterised Cypher, fixed enum-derived labels prefixed `K*`, and
+values only in parameters.
+**Limitation:** Neo4j is not installed here. The mirror is tested against a fake driver
+that records queries.
+
+### ADR-030 · 2026-12-23 · Accepted · Reviewed cross-run memory; no payload accumulation
+**Decision:**
+- **Who writes:** only humans write memory, so nothing accumulates automatically. Content
+  matching payload or evasion patterns (SQLi, script, traversal, command or template
+  payloads, "bypass/evade … WAF/rate limit/detection", long encoded blobs) is refused and
+  audited.
+- **Scope:** memory is project-scoped, PRIVATE by default (author only), and versioned by
+  lineage; a new approved version supersedes the old one. It is revocable.
+- **Evidence:** findings, observation summaries and false-positive notes must cite
+  evidence from their source engagement that still verifies.
+- **Review:** PROJECT visibility needs a reviewer other than the author.
+- **Recall:** recalled items are untrusted data. A historical finding is a hypothesis:
+  `attach_current_evidence` requires verified evidence from a *later* engagement and never
+  confirms the finding. Confirmation remains an independent finding review (CLAUDE.md §6).

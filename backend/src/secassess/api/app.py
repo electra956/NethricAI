@@ -34,6 +34,7 @@ from secassess.api.auth import (
     hash_password,
     verify_password,
 )
+from secassess.api.knowledge_routes import register_knowledge_routes
 from secassess.api.mapping_routes import register_mapping_routes
 from secassess.api.platform import Platform, build_platform
 from secassess.api.recon_routes import register_recon_routes
@@ -1178,6 +1179,8 @@ def create_app(core: Core | None = None, platform: Platform | None = None) -> Fa
     register_recon_routes(app, plat, current_user, require_project)
     # Phase 4: application graph, feature tree, test-case catalog and coverage.
     register_mapping_routes(app, plat, current_user, require_project)
+    # Phase 5: Knowledge Hub, GraphRAG, source grounding and reviewed memory.
+    register_knowledge_routes(app, plat, current_user, require_project)
 
     return app
 

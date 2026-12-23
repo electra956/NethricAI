@@ -8,6 +8,8 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from cryptography.fernet import Fernet
+
 from secassess.api.auth import TokenService, hash_password
 from secassess.browser.driver import BrowserDriver
 from secassess.browser.workspace import BrowserWorkspace, WorkspaceConfig
@@ -15,6 +17,12 @@ from secassess.contracts.common import Principal, PrincipalKind, Role
 from secassess.contracts.engagement import EngagementStatus, Environment
 from secassess.coverage.catalog_loader import baseline_catalog
 from secassess.coverage.service import CoverageService
+from secassess.knowledge.embeddings import EmbeddingAdapter, HashingEmbedder
+from secassess.knowledge.graph import KnowledgeGraph
+from secassess.knowledge.grounding import GroundingService
+from secassess.knowledge.hub import KnowledgeHub
+from secassess.knowledge.memory import MemoryService
+from secassess.knowledge.skills import SkillProposalService
 from secassess.mapping.service import MappingService
 from secassess.models.gateway import ModelGateway
 from secassess.policy.service import PolicyConfig
@@ -41,7 +49,7 @@ from secassess.storage.repositories import (
     TaskEventRepository,
     UserRepository,
 )
-from secassess.storage.secret_vault import DatabaseSecretVault
+from secassess.storage.secret_vault import DatabaseSecretVault, derive_fernet_key
 from secassess.wiring import Core, Keys, build_core
 
 
@@ -68,6 +76,21 @@ def _driver_factory_from_env() -> Callable[[], BrowserDriver] | None:
         )
 
     return factory
+
+
+def embedder_from_env() -> EmbeddingAdapter:
+    """Local deterministic embeddings unless a provider is explicitly configured (ADR-027)."""
+    provider = os.environ.get("SECASSESS_EMBEDDING_PROVIDER", "local").strip().lower()
+    if provider in {"", "local"}:
+        return HashingEmbedder(int(os.environ.get("SECASSESS_EMBEDDING_DIM", "512")))
+    from secassess.models.embeddings import HttpEmbeddingAdapter
+
+    return HttpEmbeddingAdapter(
+        provider=provider,
+        base_url=os.environ["SECASSESS_EMBEDDING_BASE_URL"],
+        model=os.environ["SECASSESS_EMBEDDING_MODEL"],
+        api_key=os.environ.get("SECASSESS_EMBEDDING_API_KEY") or None,
+    )
 
 
 def _load_or_generate_key(identity: str, env_var: str) -> SigningKey:
@@ -98,6 +121,11 @@ class Platform:
     recon: ReconAgent
     mapping: MappingService
     coverage: CoverageService
+    knowledge: KnowledgeHub
+    knowledge_graph: KnowledgeGraph
+    grounding: GroundingService
+    memory: MemoryService
+    skills: SkillProposalService
     browser_driver_factory: Callable[[], BrowserDriver] | None = None
     workspace_config: WorkspaceConfig | None = None
     _workspace: BrowserWorkspace | None = None
@@ -130,6 +158,7 @@ def build_platform(
     seed_registries: bool = True,
     browser_driver_factory: Callable[[], BrowserDriver] | None = None,
     workspace_config: WorkspaceConfig | None = None,
+    embedder: EmbeddingAdapter | None = None,
 ) -> Platform:
     """Assemble the complete Phase 2 platform with durable storage and separate keys."""
     db = create_database(database_url, create_tables=create_tables)
@@ -174,6 +203,23 @@ def build_platform(
         audit=audit_log,
         environment_of=_environment_of,
     )
+    projects_for_ext = ProjectRepository(db)
+
+    def _external_ok(project_id: str | None) -> bool:
+        row = projects_for_ext.get_by_id(project_id) if project_id else None
+        return bool(row and row.external_processing_allowed)
+
+    master = os.environ.get("SECASSESS_MASTER_KEY")
+    knowledge = KnowledgeHub(
+        db=db,
+        audit=audit_log,
+        embedder=embedder or embedder_from_env(),
+        blob_key=(derive_fernet_key("knowledge-blobs:" + master) if master
+                  else Fernet.generate_key()),
+        external_processing_allowed=_external_ok,
+    )
+    knowledge_graph = KnowledgeGraph(db=db, hub=knowledge, audit=audit_log)
+    knowledge_graph.seed_from_catalog(baseline_catalog())
     vault = DatabaseSecretVault(db)
     model_gateway = ModelGateway(vault=vault, audit=audit_log)
     registry_repo = RegistryRepository(db)
@@ -232,6 +278,12 @@ def build_platform(
         recon=recon,
         mapping=mapping,
         coverage=coverage,
+        knowledge=knowledge,
+        knowledge_graph=knowledge_graph,
+        grounding=GroundingService(hub=knowledge, graph=knowledge_graph,
+                                   catalog=baseline_catalog),
+        memory=MemoryService(db=db, evidence=core.evidence, audit=audit_log),
+        skills=SkillProposalService(hub=knowledge, registries=registries, audit=audit_log),
         browser_driver_factory=browser_driver_factory or _driver_factory_from_env(),
         workspace_config=workspace_config,
     )

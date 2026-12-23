@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from secassess.api.auth import SessionClaims
 from secassess.api.platform import Platform
+from secassess.contracts.common import Role
 from secassess.contracts.mapping import (
     FEATURE_CATEGORY,
     CorrectionKind,
@@ -27,6 +28,7 @@ from secassess.coverage.service import (
     FeatureCoverage,
     item_dict,
 )
+from secassess.knowledge.hub import Reader
 from secassess.mapping.service import MappingError
 from secassess.storage.orm import ProjectRow
 
@@ -160,7 +162,15 @@ def register_mapping_routes(
         fc = next((f for f in m.features if f.view.node.id == feature_id), None)
         if fc is None:
             raise HTTPException(status_code=404, detail="Feature not found")
-        return _feature_payload(fc, detail=True)
+        payload = _feature_payload(fc, detail=True)
+        # Source-grounded references, filtered by what *this* user may read (Phase 5).
+        rows = plat.projects.list_for_user(user.user_id,
+                                           is_global_admin=Role.ADMIN in user.roles)
+        reader = Reader.human(user.user_id, [r.id for r in rows])
+        for t in payload["test_cases"]:
+            t["references"] = [r.as_dict() for r in plat.grounding.references(
+                reader, t["test_case_id"], limit=3)]
+        return payload
 
     @app.get(base + "/mapping/corrections")
     def list_corrections(

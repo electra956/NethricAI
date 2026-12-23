@@ -48,6 +48,14 @@ class AuditAction(StrEnum):
     # Phase 4: mapping and coverage.
     MAPPING_CORRECTED = "mapping.corrected"
     COVERAGE_UPDATED = "coverage.updated"
+    # Phase 5: knowledge, knowledge graph and memory.
+    KNOWLEDGE_COLLECTION = "knowledge.collection"
+    KNOWLEDGE_DOCUMENT = "knowledge.document"
+    KNOWLEDGE_RETRIEVAL = "knowledge.retrieval"
+    KNOWLEDGE_ASSIGNMENT = "knowledge.assignment"
+    KNOWLEDGE_GRAPH = "knowledge.graph"
+    MEMORY = "memory.event"
+    SKILL_PROPOSAL = "skill.proposal"
 
 
 class AuditEvent(FrozenModel):

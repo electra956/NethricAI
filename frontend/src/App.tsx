@@ -5,6 +5,7 @@ import {
   Cpu,
   FolderKanban,
   LayoutDashboard,
+  Library,
   LogOut,
   Network,
   Plus,
@@ -19,6 +20,7 @@ import { ModelSettingsView } from "./components/ModelSettingsView.tsx";
 import { RegistriesView } from "./components/RegistriesView.tsx";
 import { EventsAuditView } from "./components/EventsAuditView.tsx";
 import { MappingView } from "./components/mapping/MappingView.tsx";
+import { KnowledgeHubView } from "./components/knowledge/KnowledgeHubView.tsx";
 import type {
   Engagement,
   PolicyStatus,
@@ -34,6 +36,7 @@ type View =
   | "projects"
   | "wizard"
   | "mapping"
+  | "knowledge"
   | "models"
   | "registries"
   | "events";
@@ -193,6 +196,7 @@ export default function App() {
     { id: "projects", label: "Projects", icon: <FolderKanban className="h-4 w-4" /> },
     { id: "wizard", label: "New Assessment", icon: <Wand2 className="h-4 w-4" /> },
     { id: "mapping", label: "Mapping & Coverage", icon: <Network className="h-4 w-4" /> },
+    { id: "knowledge", label: "Knowledge Hub", icon: <Library className="h-4 w-4" /> },
     { id: "models", label: "Model Settings", icon: <Cpu className="h-4 w-4" /> },
     { id: "registries", label: "Registries", icon: <BookOpen className="h-4 w-4" /> },
     { id: "events", label: "Events & Audit", icon: <Activity className="h-4 w-4" /> },
@@ -208,7 +212,7 @@ export default function App() {
           </div>
           <div>
             <div className="text-sm font-semibold tracking-tight text-white">secassess</div>
-            <div className="text-[10px] text-slate-500">Phase 4 · Mapping &amp; Coverage</div>
+            <div className="text-[10px] text-slate-500">Phase 5 · Knowledge &amp; Memory</div>
           </div>
         </div>
 
@@ -539,6 +543,16 @@ export default function App() {
           {view === "mapping" && !selectedProject && (
             <div className="card p-8 text-center text-sm text-slate-400">
               Create or select a project to view its application map and coverage.
+            </div>
+          )}
+
+          {view === "knowledge" && selectedProject && (
+            <KnowledgeHubView project={selectedProject} engagements={engagements} />
+          )}
+
+          {view === "knowledge" && !selectedProject && (
+            <div className="card p-8 text-center text-sm text-slate-400">
+              Create or select a project to use the Knowledge Hub.
             </div>
           )}
 

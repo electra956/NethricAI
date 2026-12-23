@@ -67,6 +67,26 @@
   only and never trigger actions. Results need verified evidence, and unknown is never
   counted as passed.
 
+### 1.6 Knowledge and memory boundary (Phase 5)
+- Retrieved knowledge (`SourceKind.RETRIEVED_KNOWLEDGE`) is untrusted data. It reaches
+  prompts only through `build_agent_context` → `PromptEnvelope.add_untrusted`, fenced and
+  cited, with instruction-like text flagged. No document field can grant tools,
+  capabilities, scope or approvals; unknown metadata fields are rejected.
+- Retrieval filters by permission *before* ranking: GLOBAL, PROJECT (members) or PRIVATE
+  (owner only). Only APPROVED documents in ACTIVE collections are returned. Agents see only
+  collections assigned to them for one project.
+- Extracted knowledge-graph relationships and knowledge-derived skill versions are drafts
+  or candidates until an independent human review. Only approved items ground objectives
+  or reach Neo4j.
+- Chunks with suspicious instructions stay searchable (flagged) but are never offered as
+  objective references.
+- Memory is human-written, project-scoped, private by default and reviewed. Payload and
+  evasion content is refused. Recalled findings need current evidence and are never
+  auto-confirmed.
+- External embedding providers never receive private content, content from collections
+  that do not allow it, or content from projects without external processing (queries
+  included).
+
 ## 2. Data and secret boundaries
 
 - `SecretRef` is an opaque handle. `InMemorySecretVault.resolve` requires the matching

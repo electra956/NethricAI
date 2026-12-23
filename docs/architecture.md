@@ -213,3 +213,26 @@ Graph pipeline: stored observations + hash-verified browser captures → observe
 (assets, endpoints, methods, pages, forms, fields, navigation, role access, demonstrated
 auth requirements) → rule-based inferences (features, workflows, suggested requirements)
 → analyst corrections (append-only) → feature views → test-case mapping → coverage matrix.
+
+## 8. Phase 5 additions: knowledge, GraphRAG and memory
+
+```
+backend/src/secassess/
+├── contracts/knowledge.py   collections, documents, chunks, citations, hits, jobs,
+│                            KG nodes/edges (review state), memory items
+├── knowledge/               parsing.py (bounded, declared formats, OCR seam) · chunking.py
+│                            embeddings.py (local hashing default) · injection.py (flags)
+│                            hub.py (collections/docs/jobs/search/citations/assignments)
+│                            graph.py (catalog seed, candidate extraction, review, Neo4j)
+│                            grounding.py (objective references) · memory.py · skills.py
+│                            agent_context.py (fenced, cited prompt context for agents)
+├── models/embeddings.py     OpenAI-compatible / Ollama embedding adapters (httpx)
+├── storage/vector.py        EmbeddingVector: pgvector `vector` on PostgreSQL, JSON elsewhere
+└── api/knowledge_routes.py  hub, search, citations, graph review, references, memory, skills
+frontend/src/components/knowledge/KnowledgeHubView.tsx
+```
+
+Retrieval: readable collections (permission rules) → approved chunks from the current
+embedding model (SQL) → cosine + BM25 → reciprocal-rank fusion → cited, flagged, untrusted
+hits. Grounding of an objective: catalog test case → approved KG edges (weaknesses/concepts)
+→ approved `describes` edges → readable approved chunks, plus precise hybrid matches.

@@ -300,6 +300,7 @@ export interface CoverageItemData {
   reason: string | null;
   updated_by: string | null;
   updated_at: string | null;
+  references?: KReference[];
 }
 
 export interface FeatureDetail extends FeatureSummary {
@@ -334,4 +335,85 @@ export interface CoverageMatrixData {
     summary: CoverageSummaryData;
     items: CoverageItemData[];
   }>;
+}
+
+// ------------------------------------------------------------ Phase 5: knowledge
+export interface KCollection {
+  id: string;
+  name: string;
+  description: string;
+  visibility: "global" | "project" | "private";
+  project_id: string | null;
+  owner_id: string;
+  status: "active" | "revoked";
+  allow_external_embedding: boolean;
+}
+
+export interface KDocument {
+  id: string;
+  collection_id: string;
+  title: string;
+  source_type: string;
+  declared_format: string;
+  status: "pending_review" | "approved" | "rejected" | "revoked" | "deleted";
+  chunk_count: number;
+  page_count: number | null;
+  index_version: number;
+  embedding_model: string | null;
+  limitations: string[];
+  owner_id: string;
+  sha256: string;
+}
+
+export interface KCitation {
+  document_id: string;
+  document_title: string;
+  document_sha256: string;
+  chunk_id: string;
+  chunk_sha256: string;
+  page_start: number | null;
+  page_end: number | null;
+  line_start: number | null;
+  line_end: number | null;
+  section: string | null;
+  quote: string;
+}
+
+export interface KHit {
+  citation: KCitation;
+  locator: string;
+  text: string;
+  score: number;
+  vector_score: number;
+  keyword_score: number;
+  source_type: string;
+  suspicious_instructions: string[];
+}
+
+export interface KReference {
+  method: "graph" | "hybrid";
+  via: string;
+  document_title: string;
+  locator: string;
+  quote: string;
+}
+
+export interface KCandidate {
+  id: string;
+  kind: string;
+  source_label: string;
+  target_label: string;
+  evidence_chunk_id: string | null;
+}
+
+export interface MemoryItemData {
+  id: string;
+  version: number;
+  kind: string;
+  title: string;
+  body: string;
+  visibility: "private" | "project";
+  status: "proposed" | "approved" | "revoked" | "superseded";
+  author_id: string;
+  source_engagement_id: string;
 }

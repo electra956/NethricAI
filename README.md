@@ -9,6 +9,6 @@ cancellable.
 - Status: [PHASE_HANDOFF.md](PHASE_HANDOFF.md)
 - Docs: [docs/](docs/)
 
-Current status: Phase 4 (application mapping, test-case catalog and coverage) is complete; see
+Current status: Phase 5 (Knowledge Hub, GraphRAG and reviewed cross-run memory) is complete; see
 [PHASE_HANDOFF.md](PHASE_HANDOFF.md). Workers are disabled by default, every capability
 starts disabled, and no active-validation capability exists.

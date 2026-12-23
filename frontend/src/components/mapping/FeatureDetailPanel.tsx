@@ -73,6 +73,19 @@ const CoverageRow: React.FC<{
           {item.stale_reason && (
             <div className="mt-0.5 text-[10px] text-fuchsia-300">⚠ {item.stale_reason}</div>
           )}
+          {item.references && item.references.length > 0 && (
+            <ul className="mt-1 space-y-0.5 border-l border-cyan-500/30 pl-2">
+              {item.references.map((r) => (
+                <li key={r.document_title + r.locator} className="text-[10px] text-slate-400" title={r.quote}>
+                  <span className={r.method === "graph" ? "text-cyan-300" : "text-slate-300"}>
+                    {r.method === "graph" ? "◆" : "◇"}
+                  </span>{" "}
+                  {r.document_title} — {r.locator}
+                  <span className="text-slate-600"> ({r.via})</span>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
         <StateBadge
           state={item.effective_state}

@@ -313,3 +313,125 @@ class CoverageEventRow(Base):
     )
     record_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+# ---------------------------------------------------------- Phase 5: knowledge & memory
+from .vector import EmbeddingVector  # noqa: E402
+
+
+class KnowledgeCollectionRow(Base):
+    __tablename__ = "knowledge_collections"
+
+    id: Mapped[str] = mapped_column(String(128), primary_key=True)
+    project_id: Mapped[str | None] = mapped_column(
+        String(128), ForeignKey("projects.id", ondelete="CASCADE"), index=True, nullable=True
+    )
+    owner_id: Mapped[str] = mapped_column(String(128), index=True, nullable=False)
+    visibility: Mapped[str] = mapped_column(String(16), index=True, nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False)
+    record_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class KnowledgeDocumentRow(Base):
+    __tablename__ = "knowledge_documents"
+
+    id: Mapped[str] = mapped_column(String(128), primary_key=True)
+    collection_id: Mapped[str] = mapped_column(
+        String(128), ForeignKey("knowledge_collections.id", ondelete="CASCADE"), index=True,
+        nullable=False,
+    )
+    project_id: Mapped[str | None] = mapped_column(String(128), index=True, nullable=True)
+    status: Mapped[str] = mapped_column(String(32), index=True, nullable=False)
+    sha256: Mapped[str] = mapped_column(String(64), index=True, nullable=False)
+    text_sha256: Mapped[str] = mapped_column(String(64), index=True, nullable=False)
+    record_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class KnowledgeChunkRow(Base):
+    __tablename__ = "knowledge_chunks"
+
+    id: Mapped[str] = mapped_column(String(128), primary_key=True)
+    document_id: Mapped[str] = mapped_column(
+        String(128), ForeignKey("knowledge_documents.id", ondelete="CASCADE"), index=True,
+        nullable=False,
+    )
+    collection_id: Mapped[str] = mapped_column(String(128), index=True, nullable=False)
+    ordinal: Mapped[int] = mapped_column(Integer, nullable=False)
+    text: Mapped[str] = mapped_column(Text, nullable=False)
+    embedding_model: Mapped[str] = mapped_column(String(200), index=True, nullable=False)
+    embedding: Mapped[list[float]] = mapped_column(EmbeddingVector(), nullable=False)
+    record_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+
+
+class KnowledgeBlobRow(Base):
+    """Encrypted (Fernet) original bytes, kept only for re-indexing; deleted with the doc."""
+
+    __tablename__ = "knowledge_blobs"
+
+    document_id: Mapped[str] = mapped_column(
+        String(128), ForeignKey("knowledge_documents.id", ondelete="CASCADE"), primary_key=True
+    )
+    ciphertext: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+
+
+class KnowledgeJobRow(Base):
+    __tablename__ = "knowledge_jobs"
+
+    id: Mapped[str] = mapped_column(String(128), primary_key=True)
+    document_id: Mapped[str] = mapped_column(String(128), index=True, nullable=False)
+    record_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class AgentKnowledgeAssignmentRow(Base):
+    __tablename__ = "agent_knowledge_assignments"
+    __table_args__ = (
+        UniqueConstraint("agent_id", "collection_id", "project_id", name="uq_agent_collection"),
+    )
+
+    id: Mapped[str] = mapped_column(String(128), primary_key=True)
+    agent_id: Mapped[str] = mapped_column(String(128), index=True, nullable=False)
+    collection_id: Mapped[str] = mapped_column(
+        String(128), ForeignKey("knowledge_collections.id", ondelete="CASCADE"), nullable=False
+    )
+    project_id: Mapped[str] = mapped_column(String(128), index=True, nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False)
+    assigned_by: Mapped[str] = mapped_column(String(128), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class KgNodeRow(Base):
+    __tablename__ = "kg_nodes"
+
+    id: Mapped[str] = mapped_column(String(128), primary_key=True)
+    kind: Mapped[str] = mapped_column(String(32), index=True, nullable=False)
+    scope: Mapped[str] = mapped_column(String(200), index=True, nullable=False)
+    record_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+
+
+class KgEdgeRow(Base):
+    __tablename__ = "kg_edges"
+
+    id: Mapped[str] = mapped_column(String(128), primary_key=True)
+    source: Mapped[str] = mapped_column(String(128), index=True, nullable=False)
+    target: Mapped[str] = mapped_column(String(128), index=True, nullable=False)
+    status: Mapped[str] = mapped_column(String(16), index=True, nullable=False)
+    scope: Mapped[str] = mapped_column(String(200), index=True, nullable=False)
+    evidence_chunk_id: Mapped[str | None] = mapped_column(String(128), index=True, nullable=True)
+    record_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+
+
+class MemoryItemRow(Base):
+    __tablename__ = "memory_items"
+
+    id: Mapped[str] = mapped_column(String(128), primary_key=True)
+    lineage_id: Mapped[str] = mapped_column(String(128), index=True, nullable=False)
+    project_id: Mapped[str] = mapped_column(
+        String(128), ForeignKey("projects.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    status: Mapped[str] = mapped_column(String(16), index=True, nullable=False)
+    author_id: Mapped[str] = mapped_column(String(128), index=True, nullable=False)
+    record_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
