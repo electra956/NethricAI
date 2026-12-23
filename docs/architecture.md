@@ -236,3 +236,33 @@ Retrieval: readable collections (permission rules) → approved chunks from the 
 embedding model (SQL) → cosine + BM25 → reciprocal-rank fusion → cited, flagged, untrusted
 hits. Grounding of an objective: catalog test case → approved KG edges (weaknesses/concepts)
 → approved `describes` edges → readable approved chunks, plus precise hybrid matches.
+
+## 9. Phase 6 additions: LangGraph orchestrator
+
+```
+backend/src/secassess/
+├── contracts/orchestrator.py   TaskKind (closed), TaskState, RunStatus, AuthorizationRef,
+│                               RunBudget, InventorySource, PromptManifest
+├── orchestrator/
+│   ├── engine.py               StateGraph + SqliteSaver; nodes, guards, API (start/resume/
+│   │                           approve/reject/cancel/view)
+│   ├── planning.py             deterministic plans, PlanValidator, model-proposal parsing
+│   ├── prompt_builder.py       reviewed prompts + reviewed skills | fenced RAG + state
+│   └── tracing.py              NullTracer / RedactedLangSmithTracer (opt-in)
+├── labs/demo_fixture_exports.py  deterministic lab inventory exports
+└── api/orchestrator_routes.py
+prompts/orchestrator_system.md
+```
+
+```
+START → validate_scope → plan → select ─┬─ inventory ─────────┐
+                ▲                        ├─ normalize           │ (dependency DAG,
+                │                        ├─ map_features        │  dynamic selection,
+                │                        ├─ retrieve_knowledge  │  finite retries)
+                │                        ├─ recommend_tests     │
+                │                        ├─ policy_review → await_approvals (interrupt)
+                │                        └─ (none ready) → evaluate_observations
+                │                                              → identify_gaps
+                └──────── replan (≤ max_iterations) ◄──────────┘ → finalize → END
+every node: kill switch · cancellation · AuthorizationRef + window · step budget
+```

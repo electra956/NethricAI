@@ -98,3 +98,17 @@ def test_policy_does_not_depend_on_execution_or_api() -> None:
     for pkg in ("policy", "security", "audit", "contracts"):
         deps = _package_imports(pkg)
         assert not any(m.startswith(("secassess.execution", "secassess.api")) for m in deps), pkg
+
+
+def test_orchestrator_cannot_grant_itself_authority() -> None:
+    # Phase 6: the orchestrator may *ask* the policy service; it never enables capabilities,
+    # registers handlers or engagements, changes engagement status or touches drivers.
+    forbidden_calls = ("capabilities.enable", "register_handler", "engagements.register",
+                       "set_status", "kill_all", "BrowserWorkspace", "PlaywrightDriver")
+    for p in (SRC / "orchestrator").rglob("*.py"):
+        text = p.read_text(encoding="utf-8")
+        for call in forbidden_calls:
+            assert call not in text, f"{p.name} references {call}"
+        mods = _imports(p)
+        assert not any(m.startswith(("secassess.workers", "secassess.browser", "httpx",
+                                     "socket", "subprocess")) for m in mods), p.name

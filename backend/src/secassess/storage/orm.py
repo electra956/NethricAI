@@ -435,3 +435,39 @@ class MemoryItemRow(Base):
     author_id: Mapped[str] = mapped_column(String(128), index=True, nullable=False)
     record_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+# ------------------------------------------------------------------- Phase 6: orchestrator
+class OrchestratorRunRow(Base):
+    """Run index (the full state lives in the LangGraph checkpoint store)."""
+
+    __tablename__ = "orchestrator_runs"
+
+    id: Mapped[str] = mapped_column(String(128), primary_key=True)
+    project_id: Mapped[str] = mapped_column(
+        String(128), ForeignKey("projects.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    engagement_id: Mapped[str] = mapped_column(String(128), index=True, nullable=False)
+    status: Mapped[str] = mapped_column(String(32), nullable=False)
+    created_by: Mapped[str] = mapped_column(String(128), nullable=False)
+    cancelled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    summary_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class OrchestratorInboxRow(Base):
+    """Durable, append-only human decisions (signed approvals / rejections) for a run."""
+
+    __tablename__ = "orchestrator_inbox"
+
+    id: Mapped[str] = mapped_column(String(128), primary_key=True)
+    run_id: Mapped[str] = mapped_column(
+        String(128), ForeignKey("orchestrator_runs.id", ondelete="CASCADE"), index=True,
+        nullable=False,
+    )
+    request_id: Mapped[str] = mapped_column(String(128), index=True, nullable=False)
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    actor_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    payload_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

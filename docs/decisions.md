@@ -314,3 +314,80 @@ that records queries.
 - **Recall:** recalled items are untrusted data. A historical finding is a hypothesis:
   `attach_current_evidence` requires verified evidence from a *later* engagement and never
   confirms the finding. Confirmation remains an independent finding review (CLAUDE.md §6).
+
+### ADR-031 · 2026-12-23 · Accepted · Phase 6: LangGraph orchestrator with durable SQLite checkpoints
+**Decision:**
+- **Stack:** `langgraph` 1.x as a runtime dependency, with `langgraph-checkpoint-sqlite`.
+- **State:** each run is a LangGraph thread with a JSON-only `TypedDict` state, checkpointed
+  after every node in a SQLite store next to the database (or at
+  `SECASSESS_CHECKPOINT_PATH`). A small `orchestrator_runs` table indexes runs, and
+  `orchestrator_inbox` durably holds human approval and rejection decisions.
+- **Approvals:** the human-approval point is a LangGraph `interrupt` in a dedicated
+  `await_approvals` node that runs *after* the follow-ups are checkpointed. Re-execution on
+  resume is idempotent: it re-reads the inbox and re-asks the policy service.
+- **Recovery:** a crashed run resumes from its last checkpoint without repeating completed
+  tasks.
+
+**Limitation:** a PostgreSQL checkpointer (`langgraph-checkpoint-postgres`) is not wired
+yet. Multi-worker deployments need it, or a shared checkpoint volume.
+
+### ADR-032 · 2026-12-23 · Accepted · Orchestrator authority model
+**Decision:** The orchestrator is an *agent* principal (`agent.orchestrator`). It cannot:
+- enable capabilities, register handlers or engagements, change engagement status, or
+  approve anything (statically checked in `test_api_and_boundaries.py`);
+- use any task outside the closed `TaskKind` set (no shell, generic network or exploit
+  task).
+
+It can only:
+- delegate analyst-supplied inventory sources to the Recon Agent, which goes through
+  policy and the gate as the requesting analyst;
+- submit follow-up `ActionRequest`s to the policy service.
+
+A follow-up that reaches ALLOW becomes `approved_for_analyst`; execution stays analyst-led
+(Phase 3 workspace). The immutable `AuthorizationRef` (engagement id, version, pinned
+digest) and the window are re-checked before every node; any change blocks the run.
+
+### ADR-033 · 2026-12-23 · Accepted · Planning: deterministic by default, model output only as proposals
+**Decision:** The default planner is deterministic. An optional model planner (any
+`PromptEnvelope → text` callable, e.g. the Phase 2 `ModelGateway`) may suggest proposals,
+which pass `PlanValidator`:
+- closed task kinds and an allow-listed set of fields;
+- inventory only from the run's analyst-supplied sources;
+- follow-up targets IN_SCOPE for the pinned engagement, an engagement-allowed capability,
+  and no protective-control backoff.
+
+Proposals are deduplicated by a content key. Replanning re-derives work; it never widens
+scope, sources, capabilities or budgets.
+
+### ADR-034 · 2026-12-23 · Accepted · PromptBuilder and prompt manifests
+**Decision:**
+- **System part:** the reviewed `global_system` and role prompts (new
+  `orchestrator_system@1.0.0`), plus the latest **reviewed**, digest-verified version of
+  each skill relevant to the task. Drafts and knowledge-derived skills awaiting review are
+  excluded.
+- **Untrusted part:** bounded RAG context from collections *assigned* to the agent, and
+  redacted, bounded task state, both fenced via `add_untrusted`.
+- **Manifest:** each build records prompt and skill ids, versions and digest prefixes,
+  chunk ids, the system digest and the state digest, in run state and the audit log
+  (`prompt.built`).
+
+### ADR-035 · 2026-12-23 · Accepted · Tracing: LangChain auto-tracing disabled; redacted opt-in exporter
+**Decision:** `langchain-core` brings `langsmith`, and with it environment-driven
+auto-tracing. Every graph invocation therefore runs under `tracing_context(enabled=False)`.
+`RedactedLangSmithTracer` (optional `tracing` extra) exports only small, redacted,
+size-bounded summaries — node names, counts, final status — and only when
+`SECASSESS_TRACE_EXPORT=langsmith` **and** the engagement's `trace_export_allowed` is true.
+
+### ADR-036 · 2026-12-23 · Accepted · Explicit run outcomes and finite retries
+**Decision:** A run ends `completed`, `partial`, `blocked`, `inconclusive` or `cancelled`.
+While paused at the approval interrupt it is `awaiting_approval`.
+
+| Outcome | When |
+|---|---|
+| blocked | authorization reference changed, window ended, run step budget hit, or every inventory task denied (reason recorded, e.g. budget) |
+| inconclusive | no in-scope observations |
+| partial | a task failed, was denied or rejected, or a material gap exists: knowledge unassigned, follow-up rejected/denied/stale, analyst re-authentication needed |
+| completed | otherwise |
+
+Transient task failures retry up to `max_attempts`; policy denials and human rejections
+are never retried. Iterations, steps and follow-ups are bounded by `RunBudget`.

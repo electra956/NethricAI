@@ -1,127 +1,106 @@
 # Phase handoff
 
-## Current phase: 5 (RAG, GraphRAG & Reviewed Cross-Run Memory): **checkpoint passed with stated infrastructure limitations**
-Date: 2026-12-23. **Stop at the Phase 5 checkpoint. Do not start Phase 6 without owner approval.**
-
-Phase 5 follows the owner's Phase 5 prompt (ADR-025). The agents/LangGraph phase moves to
-Phase 6; see `docs/roadmap.md`.
+## Current phase: 6 (Agentic Orchestrator, Skills & Dynamic Planning): **checkpoint passed**
+Date: 2026-12-23. **Stop at the Phase 6 checkpoint. Do not start Phase 7 without owner approval.**
 
 ### Verification (real output)
 | Command | Result |
 |---|---|
-| `backend\.venv\Scripts\python.exe -m pytest -o addopts="" -q -p no:warnings` | **249 passed** (226 Phase 1–4 + 23 Phase 5), 153s |
-| `backend\.venv\Scripts\python.exe -m mypy --config-file backend\pyproject.toml backend\src` | `Success: no issues found in 98 source files` |
+| `backend\.venv\Scripts\python.exe -m pytest -o addopts="" -q -p no:warnings` | **266 passed** (249 Phase 1–5 + 17 Phase 6) |
+| `backend\.venv\Scripts\python.exe -m mypy --config-file backend\pyproject.toml backend\src` | `Success: no issues found in 106 source files` |
 | `uv run --no-sync ruff check src tests scripts` (in `backend/`) | `All checks passed!` |
-| `npm --prefix frontend run build` | 0 errors |
-| Alembic `0004_phase5_knowledge` (SQLite) | upgrade, downgrade and re-upgrade OK |
-| Alembic `0004` rendered offline for PostgreSQL | emits `CREATE EXTENSION IF NOT EXISTS vector` and `embedding vector` |
-| UI check | Demo DB seeded through the API, served, screenshotted with headless Chromium: Knowledge Hub and feature-panel references render |
+| Alembic `0005_phase6_orchestrator` (SQLite) | upgrade and downgrade OK |
+| `python backend/scripts/phase6_demo.py` | approval interrupt → simulated restart → resume → 2 iterations, 3 evidence-linked adaptations, PARTIAL (one rejected follow-up) |
 
-**Retrieval quality** (local embeddings, small hand-made corpus):
-- **Labelled queries:** MRR **1.0** on 6 queries.
-- **Objective references:** the exact expected source for 6 objectives, and *no*
-  reference for 3 objectives that have no matching source.
+Criteria F1–F14 and the demo transcript are in `docs/acceptance/phase-6.md`.
 
-Criteria E1–E16 are mapped to evidence in `docs/acceptance/phase-5.md`.
-
-### Delivered in Phase 5
-- **Knowledge Hub** (`secassess/knowledge/hub.py`):
-  - **Collections:** GLOBAL, PROJECT or PRIVATE, each revocable.
-  - **Documents:** books, PDFs, personal notes, checklists, research, SOPs and agent
-    skills, uploaded as declared PDF, Markdown or text.
-  - **Parsing:** bounded and safe (format/bytes mismatch refused, encrypted PDFs refused,
-    page/char limits).
-  - **Indexing:** page/line/section-aware chunks; indexing jobs; exact and near-duplicate
-    detection; re-indexing when the embedding model changes (stale chunks excluded until
-    then).
-  - **Deletion:** tombstones; chunks, vectors, encrypted bytes and derived relationships
-    are removed.
-  - **Approval:** reviewer ≠ uploader; the owner approves private notes.
-- **Hybrid retrieval:**
-  - Permission filtered in SQL before ranking, then cosine + BM25 fused by reciprocal rank.
-  - Each hit carries a citation (document, sha256, chunk, page/lines/section, quote), and
-    citations can be re-validated (revocation, edits and forged quotes are detected).
-  - Instruction-like text is flagged.
-- **Embeddings:** local deterministic hashing embedder by default; OpenAI-compatible and
-  Ollama adapters. The external-processing gate covers indexing *and* queries.
-- **pgvector:** `EmbeddingVector` (pgvector on PostgreSQL, JSON on SQLite) with the
-  PostgreSQL candidate query; no new database dependency.
-- **Security knowledge graph** (`knowledge/graph.py`):
-  - Seeded from the reviewed catalog: test cases, CWE weaknesses, OWASP concepts, objective
-    areas, methodologies.
-  - Rule-based extraction from approved documents creates CANDIDATE relationships that
-    need reviewer approval.
-  - Optional `Neo4jMirror` (approved items only, parameterised Cypher, `K*` labels).
-  - Separate from the application graph.
-- **Source grounding** (`knowledge/grounding.py`):
-  - Each test case gets graph-linked and precise hybrid references, permission-filtered
-    per user.
-  - Shown on every test case in the feature detail (API + UI) and at
-    `GET /api/v1/testcases/{id}/references`.
-  - Injection-flagged chunks are never offered as references.
-- **Agents:** knowledge collections are assigned per agent and project. A private
-  collection can be assigned only by its owner. `build_agent_context` fences and cites
-  retrieved text.
-- **Skill Registry:**
-  - Approved `agent_skill` documents become *draft* skill versions with source references
-    (no capabilities, `grants_authority=False`).
-  - Existing skills can get grounded draft versions.
-  - The registry now refuses self-review of knowledge-derived entries.
-- **Memory** (`knowledge/memory.py`):
-  - Human-written, project-scoped, private by default.
-  - Reviewed: project visibility needs an independent reviewer.
-  - Versioned (supersede), revocable, tied to the source engagement/run and to verified
-    evidence.
-  - Payload and evasion content is refused.
-  - Recalled historical findings require *current* evidence from a later engagement and
-    are never auto-confirmed.
-- **API** `api/knowledge_routes.py`; **UI** `frontend/src/components/knowledge/KnowledgeHubView.tsx`
-  (collections, upload, review/revoke/re-index/delete, cited search, relationship review,
-  memory).
-- **Persistence:** migration `0004` (collections, documents, chunks, encrypted blobs, jobs,
-  assignments, KG nodes/edges, memory).
-- **Dependencies:** `pypdf` (runtime); `neo4j` (optional extra `graph`).
+### Delivered in Phase 6
+- **LangGraph orchestrator** (`secassess/orchestrator/engine.py`; `langgraph` 1.3.6):
+  - **State:** typed, JSON-only `RunState`; tasks with ids, content keys, dependencies,
+    attempts and results.
+  - **Checkpoints:** durable SQLite checkpoints per run, with a run index and a human
+    decision inbox (migration 0005).
+  - **Workflow:** validate_scope → plan → dynamic selection over the dependency DAG
+    (inventory → normalize → map_features → retrieve_knowledge → recommend_tests →
+    policy_review → await_approvals) → evaluate_observations → identify_gaps →
+    replan | finalize.
+  - **Guards:** every node re-checks the kill switch, cancellation, the immutable
+    `AuthorizationRef` (engagement id/version/pinned digest), the engagement window and the
+    run step budget.
+  - **Approvals and recovery:** human approvals at a LangGraph `interrupt`; resume after a
+    restart or a crash without repeating completed tasks; cancellation while paused or
+    running.
+  - **Outcomes:** completed, partial, blocked, inconclusive or cancelled (awaiting_approval
+    while paused); finite retries for transient failures only.
+- **Authority model:**
+  - Inventory runs only from analyst-supplied sources, through the Recon Agent (policy +
+    gate).
+  - Follow-ups are `ActionRequest`s decided by the policy service; ALLOW means approved
+    *for the analyst* to execute.
+  - The orchestrator cannot enable, register, approve or change status (statically
+    tested).
+- **Planning:** a deterministic planner plus an optional model planner whose output only
+  passes through `PlanValidator` (closed kinds, run sources only, in-scope targets only,
+  allowed capability only, allow-listed fields). Duplicate proposals are deduplicated by
+  content key.
+- **PromptBuilder:**
+  - **System part:** reviewed `global_system` + `orchestrator_system@1.0.0` (new, seeded
+    and reviewed) + the latest *reviewed*, digest-verified skills per task. Drafts are
+    excluded.
+  - **Untrusted part:** bounded RAG from assigned collections and redacted, bounded task
+    state, both fenced.
+  - **Manifests:** prompt/skill versions and digests and chunk ids, recorded in run state
+    and audit.
+- **Evidence-driven adaptation:**
+  - New observations arriving mid-run trigger a replan.
+  - Rate limits or blocks suppress follow-ups to that host.
+  - An observed authentication surface re-ranks objectives.
+  - An application session expiry adds an analyst re-authentication gap.
+  - Every adaptation lists its evidence ids.
+- **Tracing:** LangChain auto-tracing is force-disabled. `RedactedLangSmithTracer` (optional
+  `tracing` extra) runs only when `SECASSESS_TRACE_EXPORT=langsmith` *and* the engagement
+  allows trace export.
+- **API** `api/orchestrator_routes.py` (start, list, view, approve, reject, resume, cancel);
+  **demo** `backend/scripts/phase6_demo.py`; fixture exports in
+  `secassess/labs/demo_fixture_exports.py`.
 
 ### Changes to earlier-phase code
-- `registries/service.py`: knowledge-derived entries cannot be reviewed by their proposer
-  (additive check).
-- `api/mapping_routes.py`: feature detail test cases include `references`.
-- `api/platform.py`: knowledge services wired in; the KG is seeded at startup in one
-  transaction.
+- `registries/service.py`: seeds `orchestrator_system@1.0.0` and the `orchestrator_agent`
+  definition.
+- `api/platform.py`: orchestrator wired in; the checkpoint path is derived from the SQLite
+  DB path (or `SECASSESS_CHECKPOINT_PATH`).
+- `tests/test_api_and_boundaries.py`: new static check that the orchestrator cannot grant
+  itself authority.
+- Dependencies: `langgraph`, `langgraph-checkpoint-sqlite` (runtime); `langsmith` is a
+  transitive dependency of `langchain-core` and is also listed under the `tracing` extra.
 
 ### Shipped safety state (unchanged)
-- Workers are disabled by default; active validation is disabled; capabilities start
-  disabled.
-- External processing is off by default, and the default embedder is local.
+- Workers are disabled by default; active validation is off; capabilities start disabled.
+- External processing and trace export are off by default.
+- The orchestrator generates no network traffic: it imports analyst-supplied exports and
+  asks the policy service; the analyst executes approved follow-ups.
 
 ### Open items / blockers
-1. **Not installed on this workstation: PostgreSQL/pgvector, Neo4j, Tesseract, Docker.**
-   - **pgvector:** the DDL was verified offline and the query compiled; neither ran live.
-   - **HNSW/IVF index:** an ANN index needs a fixed dimension per model and has not been
-     created.
-   - **Neo4j:** tested against a fake driver only.
-   - **OCR:** only the engine interface exists. Pages without a text layer are reported as
-     a limitation.
-2. **Hashing embeddings are lexical**, not semantic. Grounding thresholds are calibrated
-   to this corpus and must be re-calibrated for a real embedding model (ADR-027). The
-   relevance set is tiny (6 queries).
-3. **Scale:** the portable search scores up to 20,000 candidate chunks in Python per
-   query, and feature detail computes references per test case on each request. Fine at
-   fixture scale; on PostgreSQL use the pgvector candidate query, and cache references
-   for large engagements.
-4. **Parsing isolation:** pypdf runs in-process with size and page limits. A malicious PDF
-   could still be slow; a separate sandboxed parsing worker is recommended before
-   accepting untrusted uploads at scale.
-5. **Knowledge blob key:** without `SECASSESS_MASTER_KEY`, a random key is generated per
-   process, so stored bytes (re-indexing only) are unreadable after a restart. Production
-   must set the key.
-6. **UI:** analysts see review buttons they are not allowed to use (the backend refuses
-   with 403). The memory UI covers propose/review only; revalidation is API-only.
-7. **Carried over:** egress proxy, `mapping.http_fetch` handler, uv trampoline notice,
-   missing original source documents (ADR-001), Starlette `httpx2` deprecation warning.
+1. **Checkpoint store is SQLite.** It is fine for a single process. Multi-worker or
+   PostgreSQL deployments need `langgraph-checkpoint-postgres` (not added). Docker and
+   PostgreSQL are still not installed here.
+2. **Runs execute synchronously** inside API requests until they finish or pause. A
+   background worker or queue is needed before long engagements.
+3. **The model planner is optional and unexercised with a real model.** It is tested with
+   fake models, including adversarial output. Wiring it to `ModelGateway` with a configured
+   project model is a small adapter, not yet exposed in the API.
+4. **No UI for orchestrator runs** (approve/reject/resume/cancel via the API or the demo).
+5. **Feature auth requirements depend on browser captures.** Pure imports leave them
+   unknown, so some rationales are thin.
+6. **Carried over:**
+   - egress proxy and `mapping.http_fetch` handler;
+   - live PostgreSQL/pgvector/Neo4j/OCR;
+   - the uv trampoline notice;
+   - missing original source documents (ADR-001);
+   - the Starlette `httpx2` deprecation warning.
 
-### Next phase (6), once approved
-Agents and workflows: a LangGraph planner proposing `ActionRequest`s from observations,
-uncovered coverage pairs and *assigned, cited* knowledge via `build_agent_context`; a
-prompt review workflow; model-assisted classification as `basis=inferred`; redacted
-opt-in tracing; and an evaluation suite (prompt injection over the Phase 5 corpus).
+### Next phase (7), once approved
+Review and reporting (per `docs/roadmap.md`): a finding review workflow (including
+revalidated historical findings from memory), reviewer independence, and python-docx
+reports with limitations and integrity notes. Consider an orchestrator UI and a
+background-worker execution model alongside it.

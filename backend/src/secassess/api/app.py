@@ -36,6 +36,7 @@ from secassess.api.auth import (
 )
 from secassess.api.knowledge_routes import register_knowledge_routes
 from secassess.api.mapping_routes import register_mapping_routes
+from secassess.api.orchestrator_routes import register_orchestrator_routes
 from secassess.api.platform import Platform, build_platform
 from secassess.api.recon_routes import register_recon_routes
 from secassess.api.schemas import (
@@ -1181,6 +1182,8 @@ def create_app(core: Core | None = None, platform: Platform | None = None) -> Fa
     register_mapping_routes(app, plat, current_user, require_project)
     # Phase 5: Knowledge Hub, GraphRAG, source grounding and reviewed memory.
     register_knowledge_routes(app, plat, current_user, require_project)
+    # Phase 6: LangGraph orchestrator.
+    register_orchestrator_routes(app, plat, current_user, require_project)
 
     return app
 

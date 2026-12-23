@@ -7,6 +7,7 @@ import threading
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 from cryptography.fernet import Fernet
 
@@ -25,6 +26,9 @@ from secassess.knowledge.memory import MemoryService
 from secassess.knowledge.skills import SkillProposalService
 from secassess.mapping.service import MappingService
 from secassess.models.gateway import ModelGateway
+from secassess.orchestrator.engine import Orchestrator
+from secassess.orchestrator.prompt_builder import PromptBuilder
+from secassess.orchestrator.tracing import tracer_factory_from_env
 from secassess.policy.service import PolicyConfig
 from secassess.recon.agent import ReconAgent
 from secassess.recon.recorder import ObservationRecorder
@@ -78,6 +82,17 @@ def _driver_factory_from_env() -> Callable[[], BrowserDriver] | None:
     return factory
 
 
+def _checkpoint_path(db: Database) -> str:
+    """LangGraph checkpoint store: env override, else next to a SQLite database file."""
+    env = os.environ.get("SECASSESS_CHECKPOINT_PATH")
+    if env:
+        return env
+    url = db.engine.url
+    if url.get_backend_name() == "sqlite" and url.database and url.database != ":memory:":
+        return url.database + ".checkpoints"
+    return "secassess_checkpoints.db"
+
+
 def embedder_from_env() -> EmbeddingAdapter:
     """Local deterministic embeddings unless a provider is explicitly configured (ADR-027)."""
     provider = os.environ.get("SECASSESS_EMBEDDING_PROVIDER", "local").strip().lower()
@@ -126,6 +141,7 @@ class Platform:
     grounding: GroundingService
     memory: MemoryService
     skills: SkillProposalService
+    orchestrator: Orchestrator
     browser_driver_factory: Callable[[], BrowserDriver] | None = None
     workspace_config: WorkspaceConfig | None = None
     _workspace: BrowserWorkspace | None = None
@@ -159,6 +175,7 @@ def build_platform(
     browser_driver_factory: Callable[[], BrowserDriver] | None = None,
     workspace_config: WorkspaceConfig | None = None,
     embedder: EmbeddingAdapter | None = None,
+    checkpoint_path: str | None = None,
 ) -> Platform:
     """Assemble the complete Phase 2 platform with durable storage and separate keys."""
     db = create_database(database_url, create_tables=create_tables)
@@ -220,6 +237,11 @@ def build_platform(
     )
     knowledge_graph = KnowledgeGraph(db=db, hub=knowledge, audit=audit_log)
     knowledge_graph.seed_from_catalog(baseline_catalog())
+    grounding = GroundingService(hub=knowledge, graph=knowledge_graph, catalog=baseline_catalog)
+
+    def _trace_allowed(authz: Any) -> bool:
+        rec = core.engagements.get(authz.engagement_id)
+        return bool(rec and rec.engagement.data_handling.trace_export_allowed)
     vault = DatabaseSecretVault(db)
     model_gateway = ModelGateway(vault=vault, audit=audit_log)
     registry_repo = RegistryRepository(db)
@@ -280,10 +302,15 @@ def build_platform(
         coverage=coverage,
         knowledge=knowledge,
         knowledge_graph=knowledge_graph,
-        grounding=GroundingService(hub=knowledge, graph=knowledge_graph,
-                                   catalog=baseline_catalog),
+        grounding=grounding,
         memory=MemoryService(db=db, evidence=core.evidence, audit=audit_log),
         skills=SkillProposalService(hub=knowledge, registries=registries, audit=audit_log),
+        orchestrator=Orchestrator(
+            db=db, core=core, recon=recon, mapping=mapping, coverage=coverage, hub=knowledge,
+            grounding=grounding, prompts=PromptBuilder(registries=registries, hub=knowledge),
+            checkpoint_path=checkpoint_path or _checkpoint_path(db),
+            audit=audit_log, tracer_factory=tracer_factory_from_env(_trace_allowed),
+        ),
         browser_driver_factory=browser_driver_factory or _driver_factory_from_env(),
         workspace_config=workspace_config,
     )

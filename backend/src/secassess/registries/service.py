@@ -102,6 +102,13 @@ class RegistryService:
                 "Authorized inventory and analyst-directed mapping system instructions.",
                 prompts_dir / "recon_agent_system.md",
             ),
+            (
+                "orchestrator_system",
+                "1.0.0",
+                "Orchestrator System Prompt",
+                "Phase 6 supervisor: proposes typed tasks; never authorizes.",
+                prompts_dir / "orchestrator_system.md",
+            ),
         ]
         for entry_id, version, name, desc, path in prompt_defs:
             if not path.is_file():
@@ -200,6 +207,27 @@ class RegistryService:
                     "system_prompts": ["global_system@1.0.0"],
                     "skills": ["evidence-review@1.0.0"],
                     "proposable_capabilities": ["evidence.review"],
+                    "can_approve": False,
+                    "can_execute_directly": False,
+                    "authority_source": "policy_service_only",
+                },
+            ),
+            (
+                "orchestrator_agent",
+                "1.0.0",
+                "Orchestrator",
+                "Phase 6 LangGraph supervisor that plans, delegates and replans within scope.",
+                (
+                    "Orchestrator references global_system@1.0.0 and orchestrator_system@1.0.0.\n"
+                    "It delegates analyst-supplied inventory to the Recon Agent and proposes "
+                    "follow-ups for policy evaluation; it cannot approve, widen scope or "
+                    "add tools."
+                ),
+                {
+                    "system_prompts": ["global_system@1.0.0", "orchestrator_system@1.0.0"],
+                    "skills": ["inventory@1.0.0", "feature-mapping@1.0.0",
+                               "evidence-review@1.0.0"],
+                    "proposable_capabilities": ["inventory.import", "mapping.browser_snapshot"],
                     "can_approve": False,
                     "can_execute_directly": False,
                     "authority_source": "policy_service_only",

@@ -56,6 +56,11 @@ class AuditAction(StrEnum):
     KNOWLEDGE_GRAPH = "knowledge.graph"
     MEMORY = "memory.event"
     SKILL_PROPOSAL = "skill.proposal"
+    # Phase 6: orchestrator.
+    ORCHESTRATOR_RUN = "orchestrator.run"
+    ORCHESTRATOR_TASK = "orchestrator.task"
+    ORCHESTRATOR_PLAN = "orchestrator.plan"
+    PROMPT_BUILT = "prompt.built"
 
 
 class AuditEvent(FrozenModel):

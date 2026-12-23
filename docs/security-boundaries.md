@@ -87,6 +87,25 @@
   that do not allow it, or content from projects without external processing (queries
   included).
 
+### 1.7 Orchestrator boundary (Phase 6)
+- The orchestrator is an agent principal. It delegates analyst-supplied inventory to the
+  Recon Agent (policy + gate) and submits follow-up `ActionRequest`s to the policy
+  service. Follow-ups that reach ALLOW are executed by the analyst, never by the
+  orchestrator.
+- Before every graph node it re-checks the kill switch, cancellation, the immutable
+  authorization reference (engagement id, version, pinned digest), the engagement window
+  and its step budget.
+- Planner output, including any model output, is a proposal checked by `PlanValidator`:
+  closed task kinds, run sources only, in-scope targets only, allowed capability only, no
+  extra fields. There is no shell, generic network or exploitation task kind.
+- Human approvals are signed `ApprovalRecord`s from humans, stored in a durable inbox,
+  and verified by the policy service at resume (expired or mismatched approvals are
+  stale).
+- Prompts are composed from reviewed, digest-verified prompts and skills. Knowledge and
+  task state are fenced untrusted data, and every build is recorded in a manifest.
+- LangChain auto-tracing is disabled. Export happens only through the redacted opt-in
+  tracer, when both the deployment and the engagement allow it.
+
 ## 2. Data and secret boundaries
 
 - `SecretRef` is an opaque handle. `InMemorySecretVault.resolve` requires the matching

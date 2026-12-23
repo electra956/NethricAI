@@ -17,3 +17,5 @@ node_modules/
 *.keys
 phase4_demo.db
 secassess_dev.db
+*.checkpoints
+secassess_checkpoints.db
