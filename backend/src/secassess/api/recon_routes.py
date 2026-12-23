@@ -168,9 +168,12 @@ def register_recon_routes(
             elif capability_id == "evidence.review":
                 core.capabilities.enable(capability_id, admin)
                 plat.review_waves.install(admin)
+            elif capability_id == "report.docx":
+                core.capabilities.enable(capability_id, admin)
+                plat.reports.install(admin)
             else:
                 raise HTTPException(
-                    status_code=409, detail="No Phase 3 handler exists for this capability"
+                    status_code=409, detail="No handler is implemented for this capability"
                 )
         except RegistryError as exc:
             raise HTTPException(status_code=403, detail=str(exc)) from None

@@ -25,6 +25,7 @@ import html
 import json
 import re
 import socket
+import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, TypeVar
@@ -111,9 +112,16 @@ class PlaywrightContextHandle:
         self._context = context
         self._page = page
         self.pending_redirect = False
+        self.redirect_from: str | None = None
+        self.nav_blocked = False
 
     def _settle(self) -> None:
-        """Wait for client-side redirect hops issued by ``_on_route`` (each re-checked)."""
+        """Wait for client-side redirect hops issued by ``_on_route`` (each re-checked).
+
+        The redirect page's own URL is recorded when it is served, so a hop that has
+        already happened is not waited for again, and a hop the guard blocked ends the
+        wait immediately instead of running into the navigation timeout.
+        """
         for _ in range(12):
             if not self.pending_redirect:
                 try:  # let page scripts' XHR/fetch calls through the guard briefly
@@ -122,15 +130,16 @@ class PlaywrightContextHandle:
                     pass
                 return
             self.pending_redirect = False
-            source = self._page.url
-
-            def moved(u: str, source: str = source) -> bool:
-                return u != source
-
+            source = self.redirect_from or self._page.url
+            self.redirect_from = None
+            deadline = time.monotonic() + self._driver.nav_timeout_ms / 1000
             try:
-                self._page.wait_for_url(
-                    moved, wait_until="load", timeout=self._driver.nav_timeout_ms
-                )
+                while (self._page.url == source and not self.nav_blocked
+                       and time.monotonic() < deadline):
+                    self._page.wait_for_timeout(25)  # dispatches route callbacks
+                if self.nav_blocked or self._page.url == source:
+                    return
+                self._page.wait_for_load_state("load", timeout=self._driver.nav_timeout_ms)
             except PlaywrightError:
                 return
 
@@ -149,6 +158,7 @@ class PlaywrightContextHandle:
 
     def goto(self, url: str) -> RawPageState:
         def run() -> RawPageState:
+            self.nav_blocked = False
             try:
                 self._page.goto(url, wait_until="load", timeout=self._driver.nav_timeout_ms)
             except PlaywrightError:
@@ -165,6 +175,7 @@ class PlaywrightContextHandle:
 
     def click(self, selector: str) -> RawPageState:
         def run() -> RawPageState:
+            self.nav_blocked = False
             self._page.click(selector, timeout=self._driver.action_timeout_ms)
             try:
                 self._page.wait_for_load_state("load", timeout=self._driver.nav_timeout_ms)
@@ -295,7 +306,10 @@ class PlaywrightDriver:
             is_navigation=request.is_navigation_request(),
             header_names=tuple(request.headers.keys()),
         )
+        main_nav = current.is_navigation and request.frame == handle._page.main_frame
         if not self._check(interceptor, current).allowed:
+            if main_nav:
+                handle.nav_blocked = True
             route.abort("blockedbyclient")
             return
         resp = self._fetch(route)
@@ -319,8 +333,9 @@ class PlaywrightDriver:
             if current.is_navigation:
                 # Hand Chromium a client-side redirect: the next hop becomes a fresh,
                 # routed navigation, so the guard re-checks it like any other request.
-                if request.frame == handle._page.main_frame:
+                if main_nav:
                     handle.pending_redirect = True
+                    handle.redirect_from = request.url
                 headers = {"cache-control": "no-store"}
                 if "set-cookie" in resp.headers:
                     headers["set-cookie"] = resp.headers["set-cookie"]

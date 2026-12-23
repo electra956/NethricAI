@@ -19,3 +19,8 @@ phase4_demo.db
 secassess_dev.db
 *.checkpoints
 secassess_checkpoints.db
+
+# Phase 8 demo lab (reset with `scripts/demo_lab.py run --fresh`)
+backend/demo_lab_data/
+*.db-wal
+*.db-shm

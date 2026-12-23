@@ -68,6 +68,8 @@ class AuditAction(StrEnum):
     FINDING_VERIFIED = "finding.verified"
     FINDING_AUDIT = "finding.audit"
     FINDING_REVIEW = "finding.review"
+    # Phase 8: reporting.
+    REPORT_GENERATED = "report.generated"
 
 
 class AuditEvent(FrozenModel):

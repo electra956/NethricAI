@@ -57,7 +57,7 @@ export const AuthScreen: React.FC<Props> = ({ onAuthenticated }) => {
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-cyan-500/30 bg-cyan-500/10 text-cyan-400">
             <ShieldCheck className="h-6 w-6" />
           </div>
-          <h1 className="text-2xl font-semibold tracking-tight text-white">secassess</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-white">Nethric <span className="text-cyan-400">AI</span></h1>
           <p className="text-sm text-slate-400">
             Policy-governed workbench for authorized web, API &amp; AI assessments.
           </p>
@@ -148,7 +148,7 @@ export const AuthScreen: React.FC<Props> = ({ onAuthenticated }) => {
         </div>
 
         <p className="text-center text-xs text-slate-500">
-          Phase 2 platform · Execution workers disabled · Active validation off
+          Authorized assessments only · Default-deny policy · Active validation off by default
         </p>
       </div>
     </div>

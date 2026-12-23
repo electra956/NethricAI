@@ -119,6 +119,24 @@
 - Audit decisions and candidates are anchored in the audit chain; edits are detected.
   When the audit log is unavailable, finding state never changes.
 
+### 1.9 Reporting, role and demo boundary (Phase 8)
+- **Reports:**
+  - A report is an approved `report.docx` action: disabled by default, enabled by an
+    admin, a human analyst only, and the engagement must approve the `reporting` category.
+  - It reads stored records only, never evidence bytes or target content.
+  - Every string is redacted. The document is validated against its model before
+    storage, so a failed validation stores nothing.
+  - Unconfirmed candidates appear only in their own section.
+- **Roles:**
+  - Role management is admin-only, audited, and never self-applied.
+  - Each request's effective roles are the intersection of the token's roles and the
+    stored roles, so revocation is immediate and grants need a new sign-in.
+- **Demo lab:**
+  - The demo lab is an `isolated_lab` engagement with lab host `127.0.0.1` only.
+  - Its permissive configuration (workers on, capabilities enabled) is built in the demo
+    script, never in shipped configuration.
+  - Demo credentials are throwaway and recreated on reset.
+
 ## 2. Data and secret boundaries
 
 - `SecretRef` is an opaque handle. `InMemorySecretVault.resolve` requires the matching

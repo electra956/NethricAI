@@ -88,6 +88,12 @@ def create_database(url: str | None = None, *, create_tables: bool = False) -> D
         def _set_sqlite_pragma(dbapi_connection: DBAPIModule, _connection_record: object) -> None:
             cursor = dbapi_connection.cursor()
             cursor.execute("PRAGMA foreign_keys=ON")
+            if ":memory:" not in target_url and "mode=memory" not in target_url:
+                # WAL avoids creating/deleting a rollback journal on every commit (very
+                # slow on some Windows volumes); synchronous=FULL keeps each commit,
+                # including audit events, durable as before (ADR-046).
+                cursor.execute("PRAGMA journal_mode=WAL")
+                cursor.execute("PRAGMA synchronous=FULL")
             cursor.close()
 
     db = Database(engine)

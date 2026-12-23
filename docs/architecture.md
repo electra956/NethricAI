@@ -292,3 +292,30 @@ evidence (collection) ──► specialist (agent, no tools) ──► candidate
                                    re-verification)
 every state change: audit-chain append first (fail closed on outage)
 ```
+
+## 11. Phase 8 additions: dashboard, demo lab and DOCX reports
+
+- **`secassess/reporting/`**
+  - `docx_report.py`: `ReportModel` → python-docx rendering (`render_docx`), plain-text
+    extraction (`docx_text`) and `validate_docx`.
+  - `service.py`: `ReportService`, the handler of the approved `report.docx` action. It
+    builds the model from stored records, renders, validates, audits `report.generated`
+    and stores a `ReportRow` (migration `0007`). It also lists, downloads and re-validates
+    reports (drift). ADR-042.
+- **API**
+  - `api/report_routes.py`: generate, list, download, validate.
+  - `api/admin_routes.py`: user list and role management (ADR-043), and the engagement
+    overview aggregate that feeds the dashboard.
+- **Demo lab** (ADR-044)
+  - `labs/demo_fixture.py` adds password reset, admin and object-API routes, plus
+    `FixtureState.reset()`.
+  - `labs/demo_fixture_truth.py` adds Phase 8 feature, auth and per-role ground truth.
+  - `labs/demo_workflow.py` runs the end-to-end workflow through the HTTP API as four
+    people.
+  - `scripts/demo_lab.py` provides the clean-start CLI (`run --fresh`, `serve`).
+- **Frontend** (ADR-045): `frontend/src/components/nethric/` has the shared kit (record-kind
+  badges, legend, loading/empty/error states) and views for Overview, Projects, Recon,
+  Browser Workspace, Test Cases, Agent Control Center, Findings, Evidence, Audit, Reports
+  and Settings. The existing Mapping, Knowledge Hub and Registries views are reused under
+  the new navigation.
+- **Storage:** file-backed SQLite uses the WAL journal with `synchronous=FULL` (ADR-046).

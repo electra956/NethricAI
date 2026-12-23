@@ -533,3 +533,22 @@ class ConfirmedFindingRow(Base):
     engagement_id: Mapped[str] = mapped_column(String(128), index=True, nullable=False)
     record_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+# ------------------------------------------------------------------- Phase 8: reports
+class ReportRow(Base):
+    """Generated DOCX reports with the model they were rendered from."""
+
+    __tablename__ = "reports"
+
+    id: Mapped[str] = mapped_column(String(128), primary_key=True)
+    project_id: Mapped[str] = mapped_column(
+        String(128), ForeignKey("projects.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    engagement_id: Mapped[str] = mapped_column(String(128), index=True, nullable=False)
+    sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    size_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
+    data: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    model_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    created_by: Mapped[str] = mapped_column(String(128), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

@@ -24,6 +24,7 @@ from fastapi.responses import (
 )
 
 MFA_CODE = "424242"
+USER_IDS = {"demo-user": 1, "demo-admin": 2}  # deterministic object identifiers
 FIXTURE_USERS: dict[str, tuple[str, str]] = {
     # username: (password, role) -- lab-only test identities
     "demo-user": ("fixture-user-pass", "user"),
@@ -64,10 +65,20 @@ class FixtureState:
     issued_tokens: list[str] = field(default_factory=list)  # for leak assertions in tests
     lock: threading.Lock = field(default_factory=threading.Lock)
 
+    reset_requests: int = 0
+
     def expire_all_sessions(self) -> None:
         with self.lock:
             self.sessions.clear()
             self.pre_mfa.clear()
+
+    def reset(self) -> None:
+        """Return the lab to its initial deterministic state (resettable demo lab)."""
+        with self.lock:
+            self.sessions.clear()
+            self.pre_mfa.clear()
+            self.issued_tokens.clear()
+            self.reset_requests = 0
 
 
 def _page(title: str, body: str, *, extra_headers: dict[str, str] | None = None) -> HTMLResponse:
@@ -111,7 +122,8 @@ def create_demo_app() -> tuple[FastAPI, FixtureState]:
             '<input id="username" name="username" type="text" autocomplete="username" required>'
             '<input id="password" name="password" type="password" '
             'autocomplete="current-password" required>'
-            '<button id="login-submit" type="submit">Sign in</button></form>',
+            '<button id="login-submit" type="submit">Sign in</button></form>'
+            '<a href="/password/forgot">Forgot password?</a>',
         )
 
     async def _form(request: Request) -> dict[str, str]:
@@ -213,8 +225,63 @@ def create_demo_app() -> tuple[FastAPI, FixtureState]:
         return JSONResponse({"user": who[0] if who else None, "role": who[1] if who else None})
 
     @app.get("/admin")
-    def admin() -> HTMLResponse:
-        return _page("Admin", "<p>Admin area (excluded from scope in demo engagements).</p>")
+    def admin(request: Request) -> Response:
+        who = _user(request)
+        if who is None:
+            return RedirectResponse("/login?next=/admin", status_code=303, headers=_BASE_HEADERS)
+        if who[1] != "admin":
+            return PlainTextResponse("Forbidden", status_code=403, headers=_BASE_HEADERS)
+        return _page("Admin", '<h1>Administration</h1><a href="/admin/users">Users</a>')
+
+    @app.get("/admin/users")
+    def admin_users(request: Request) -> Response:
+        who = _user(request)
+        if who is None or who[1] != "admin":
+            return PlainTextResponse("Forbidden", status_code=403, headers=_BASE_HEADERS)
+        rows = "".join(f"<li>{u} ({FIXTURE_USERS[u][1]})</li>" for u in FIXTURE_USERS)
+        return _page("Admin users", f"<ul>{rows}</ul>")
+
+    @app.get("/password/forgot")
+    def forgot_page() -> HTMLResponse:
+        return _page(
+            "Reset password",
+            '<form id="forgot-form" method="post" action="/password/forgot">'
+            '<input id="email" name="email" type="email" autocomplete="email" required>'
+            '<button id="forgot-submit" type="submit">Send reset link</button></form>',
+        )
+
+    @app.post("/password/forgot")
+    async def forgot(request: Request) -> HTMLResponse:
+        await _form(request)
+        with state.lock:
+            state.reset_requests += 1
+        # Same response whether or not the account exists (no enumeration).
+        return _page("Check your email", "<p>If the account exists, a link was sent.</p>")
+
+    @app.get("/password/reset")
+    def reset_page() -> HTMLResponse:
+        return _page(
+            "Choose a new password",
+            '<form id="reset-form" method="post" action="/password/reset">'
+            '<input type="hidden" name="token" value="fixture-reset-token">'
+            '<input id="new-password" name="password" type="password" '
+            'autocomplete="new-password" required>'
+            '<button id="reset-submit" type="submit">Save</button></form>',
+        )
+
+    @app.get("/api/v1/users/{user_id}")
+    def api_user(user_id: int, request: Request) -> Response:
+        who = _user(request)
+        if who is None:
+            return JSONResponse({"error": "unauthenticated"}, status_code=401,
+                                headers=_BASE_HEADERS)
+        if USER_IDS.get(who[0]) != user_id and who[1] != "admin":
+            return JSONResponse({"error": "forbidden"}, status_code=403, headers=_BASE_HEADERS)
+        name = next((u for u, i in USER_IDS.items() if i == user_id), None)
+        if name is None:
+            return JSONResponse({"error": "not found"}, status_code=404, headers=_BASE_HEADERS)
+        return JSONResponse({"id": user_id, "username": name, "role": FIXTURE_USERS[name][1]},
+                            headers=_BASE_HEADERS)
 
     @app.get("/go")
     def go(to: str = "/") -> Response:

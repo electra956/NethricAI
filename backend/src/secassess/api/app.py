@@ -15,6 +15,7 @@ Workers and active validation remain disabled in Phase 2.
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import json
 import os
 from collections.abc import AsyncIterator
@@ -28,6 +29,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import ValidationError
 
 from secassess import POLICY_VERSION, __version__
+from secassess.api.admin_routes import register_admin_routes
 from secassess.api.auth import (
     SESSION_COOKIE_NAME,
     SessionClaims,
@@ -39,6 +41,7 @@ from secassess.api.mapping_routes import register_mapping_routes
 from secassess.api.orchestrator_routes import register_orchestrator_routes
 from secassess.api.platform import Platform, build_platform
 from secassess.api.recon_routes import register_recon_routes
+from secassess.api.report_routes import register_report_routes
 from secassess.api.review_routes import register_review_routes
 from secassess.api.schemas import (
     AddProjectMemberRequest,
@@ -271,6 +274,11 @@ def create_app(core: Core | None = None, platform: Platform | None = None) -> Fa
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED, detail="User account unavailable"
             )
+        # Role revocation takes effect immediately: a token never carries more roles than
+        # the user currently holds. New grants still need a fresh sign-in (ADR-043).
+        current = frozenset(Role(r) for r in user.roles)
+        if not claims.roles <= current:
+            claims = dataclasses.replace(claims, roles=claims.roles & current)
         return claims
 
     def require_project(project_id: str, user: SessionClaims) -> ProjectRow:
@@ -1187,6 +1195,9 @@ def create_app(core: Core | None = None, platform: Platform | None = None) -> Fa
     register_orchestrator_routes(app, plat, current_user, require_project)
     # Phase 7: specialist review waves, verification, independent audit and review.
     register_review_routes(app, plat, current_user, require_project)
+    # Phase 8: reports, role administration and engagement overview.
+    register_report_routes(app, plat, current_user, require_project)
+    register_admin_routes(app, plat, current_user, require_project)
 
     return app
 

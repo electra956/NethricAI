@@ -33,6 +33,7 @@ from secassess.policy.service import PolicyConfig
 from secassess.recon.agent import ReconAgent
 from secassess.recon.recorder import ObservationRecorder
 from secassess.registries.service import RegistryService
+from secassess.reporting.service import ReportService
 from secassess.review.findings import FindingService
 from secassess.review.waves import PacketBuilder, ReviewWaveRunner
 from secassess.security.keys import SigningKey
@@ -146,6 +147,7 @@ class Platform:
     orchestrator: Orchestrator
     findings: FindingService
     review_waves: ReviewWaveRunner
+    reports: ReportService
     browser_driver_factory: Callable[[], BrowserDriver] | None = None
     workspace_config: WorkspaceConfig | None = None
     _workspace: BrowserWorkspace | None = None
@@ -327,6 +329,10 @@ def build_platform(
         ),
         findings=findings,
         review_waves=review_waves,
+        reports=ReportService(db=db, core=core, audit=audit_log, findings=findings,
+                              coverage=coverage, mapping=mapping, observations=observations,
+                              evidence=core.evidence, registries=registries,
+                              engagements=engagements, projects=projects),
         browser_driver_factory=browser_driver_factory or _driver_factory_from_env(),
         workspace_config=workspace_config,
     )

@@ -53,6 +53,12 @@ class UserRepository:
         with self._db.session() as sess:
             return sess.get(UserRow, user_id)
 
+    def set_roles(self, user_id: str, roles: Sequence[Role]) -> UserRow | None:
+        return _set_user_roles(self._db, user_id, roles)
+
+    def list_all(self) -> list[UserRow]:
+        return _list_users(self._db)
+
     def get_by_email(self, email: str) -> UserRow | None:
         norm = email.strip().lower()
         with self._db.session() as sess:
@@ -79,6 +85,20 @@ class UserRepository:
         with self._db.session() as sess:
             sess.add(row)
             return row
+
+
+def _set_user_roles(db: Database, user_id: str, roles: Sequence[Role]) -> UserRow | None:
+    with db.session() as sess:
+        row = sess.get(UserRow, user_id)
+        if row is None:
+            return None
+        row.roles = [r.value for r in roles]
+        return row
+
+
+def _list_users(db: Database) -> list[UserRow]:
+    with db.session() as sess:
+        return list(sess.execute(select(UserRow).order_by(UserRow.created_at)).scalars().all())
 
 
 class ProjectRepository:

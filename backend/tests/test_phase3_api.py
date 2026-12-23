@@ -94,8 +94,8 @@ def test_enablement_import_observations_and_isolation(tmp_path: Path) -> None:
     assert r.status_code == 409 and "capability_not_enabled" in r.json()["error"]["message"]
     assert c.post("/api/v1/admin/capabilities/inventory.import/enable",
                   headers=analyst).status_code == 403
-    assert c.post("/api/v1/admin/capabilities/report.docx/enable",
-                  headers=admin).status_code == 409  # no Phase 3 handler
+    assert c.post("/api/v1/admin/capabilities/mapping.http_fetch/enable",
+                  headers=admin).status_code == 409  # no handler implemented
     assert c.post("/api/v1/admin/capabilities/inventory.import/enable",
                   headers=admin).status_code == 200
 
