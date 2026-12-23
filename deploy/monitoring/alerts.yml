@@ -1,0 +1,22 @@
+groups:
+  - name: nethric
+    rules:
+      - alert: NethricApiDown
+        expr: up{job="nethric-api"} == 0
+        for: 2m
+        labels: {severity: page}
+        annotations: {summary: "Nethric API is not responding to scrapes"}
+      - alert: NethricKillSwitchEngaged
+        expr: secassess_kill_switch_engaged == 1
+        labels: {severity: page}
+        annotations: {summary: "Global kill switch engaged; follow docs/incident-response.md"}
+      - alert: NethricServerErrors
+        expr: sum(rate(secassess_http_requests_total{status="5xx"}[5m])) > 0.1
+        for: 5m
+        labels: {severity: ticket}
+        annotations: {summary: "Sustained 5xx responses from the API"}
+      - alert: NethricAuthFailures
+        expr: sum(rate(secassess_http_requests_total{area="auth",status="4xx"}[5m])) > 1
+        for: 10m
+        labels: {severity: ticket}
+        annotations: {summary: "Elevated authentication failures (possible password guessing)"}

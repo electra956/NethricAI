@@ -57,6 +57,7 @@ class Database:
 
     def create_all(self) -> None:
         Base.metadata.create_all(self.engine)
+        install_append_only_guards(self.engine)
 
     def ping(self) -> bool:
         try:
@@ -68,6 +69,18 @@ class Database:
 
     def dispose(self) -> None:
         self.engine.dispose()
+
+
+def install_append_only_guards(engine: Engine) -> None:
+    """Install the audit append-only triggers for the engine's dialect (idempotent)."""
+    from .orm import APPEND_ONLY_POSTGRES, APPEND_ONLY_SQLITE
+
+    stmts = {"sqlite": APPEND_ONLY_SQLITE, "postgresql": APPEND_ONLY_POSTGRES}.get(
+        engine.dialect.name, ()
+    )
+    with engine.begin() as conn:
+        for stmt in stmts:
+            conn.execute(text(stmt))
 
 
 def create_database(url: str | None = None, *, create_tables: bool = False) -> Database:

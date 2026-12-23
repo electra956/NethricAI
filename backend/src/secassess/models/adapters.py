@@ -16,6 +16,7 @@ from urllib.parse import urlsplit
 
 import httpx
 
+from secassess.security.egress import EgressDeniedError, require_external_allowed
 from secassess.security.redaction import redact_text
 
 from .types import (
@@ -67,6 +68,10 @@ def _validate_base_url(base_url: str) -> str:
         raise ModelError(
             ModelErrorKind.CONFIGURATION_ERROR, "credentials in base_url are forbidden"
         )
+    try:
+        require_external_allowed(clean, "model provider")
+    except EgressDeniedError as exc:
+        raise ModelError(ModelErrorKind.CONFIGURATION_ERROR, str(exc)) from None
     return clean
 
 

@@ -2,18 +2,21 @@
 
 from __future__ import annotations
 
+import dataclasses
 import os
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
 from cryptography.fernet import Fernet
 
-from secassess.api.auth import TokenService, hash_password
+from secassess.api.auth import LoginThrottle, TokenService, hash_password
 from secassess.browser.driver import BrowserDriver
 from secassess.browser.workspace import BrowserWorkspace, WorkspaceConfig
+from secassess.contracts.audit import AuditAction
 from secassess.contracts.common import Principal, PrincipalKind, Role
 from secassess.contracts.engagement import EngagementStatus, Environment
 from secassess.coverage.catalog_loader import baseline_catalog
@@ -36,6 +39,8 @@ from secassess.registries.service import RegistryService
 from secassess.reporting.service import ReportService
 from secassess.review.findings import FindingService
 from secassess.review.waves import PacketBuilder, ReviewWaveRunner
+from secassess.security import egress
+from secassess.security.deployment import DeploymentSettings, ProductionConfigError
 from secassess.security.keys import SigningKey
 from secassess.storage.audit_sink import DatabaseAuditLog
 from secassess.storage.db import Database, create_database
@@ -148,6 +153,8 @@ class Platform:
     findings: FindingService
     review_waves: ReviewWaveRunner
     reports: ReportService
+    deployment: DeploymentSettings
+    login_throttle: LoginThrottle
     browser_driver_factory: Callable[[], BrowserDriver] | None = None
     workspace_config: WorkspaceConfig | None = None
     _workspace: BrowserWorkspace | None = None
@@ -182,8 +189,16 @@ def build_platform(
     workspace_config: WorkspaceConfig | None = None,
     embedder: EmbeddingAdapter | None = None,
     checkpoint_path: str | None = None,
+    deployment: DeploymentSettings | None = None,
 ) -> Platform:
     """Assemble the complete Phase 2 platform with durable storage and separate keys."""
+    deployment = deployment or DeploymentSettings.from_env()
+    if database_url:
+        deployment = dataclasses.replace(deployment, database_url=database_url)
+    problems = deployment.production_problems()
+    if problems:  # fail closed before touching storage or generating keys (ADR-047)
+        raise ProductionConfigError("unsafe production configuration: " + "; ".join(problems))
+    egress.configure(deployment)
     db = create_database(database_url, create_tables=create_tables)
     keys = Keys(
         policy=_load_or_generate_key("svc.policy", "SECASSESS_POLICY_KEY"),
@@ -204,6 +219,11 @@ def build_platform(
         blob_store=DatabaseBlobStore(db),
         evidence_index=evidence_index,
     )
+    # A kill switch engaged before a restart stays engaged (ADR-050): it is released only
+    # by an explicit, audited operator action while the service is stopped.
+    last_kill = audit_log.latest(AuditAction.KILL_SWITCH)
+    if last_kill is not None and last_kill.outcome == "engaged":
+        core.cancellation.kill_all()
     observations = DatabaseObservationStore(db)
     recorder = ObservationRecorder(evidence=core.evidence, store=observations, audit=audit_log)
     recon = ReconAgent(core, recorder)
@@ -300,7 +320,7 @@ def build_platform(
         db=db,
         core=core,
         audit_log=audit_log,
-        auth_tokens=TokenService(auth_key),
+        auth_tokens=TokenService(auth_key, ttl=timedelta(hours=deployment.session_hours)),
         vault=vault,
         model_gateway=model_gateway,
         registries=registries,
@@ -333,6 +353,9 @@ def build_platform(
                               coverage=coverage, mapping=mapping, observations=observations,
                               evidence=core.evidence, registries=registries,
                               engagements=engagements, projects=projects),
+        deployment=deployment,
+        login_throttle=LoginThrottle(deployment.login_max_failures,
+                                     deployment.login_window_seconds),
         browser_driver_factory=browser_driver_factory or _driver_factory_from_env(),
         workspace_config=workspace_config,
     )

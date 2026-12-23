@@ -10,6 +10,7 @@ interface Props {
 export const AuthScreen: React.FC<Props> = ({ onAuthenticated }) => {
   const [hasUsers, setHasUsers] = useState<boolean | null>(null);
   const [mode, setMode] = useState<"login" | "register">("login");
+  const [registrationOpen, setRegistrationOpen] = useState(false);
   const [email, setEmail] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [password, setPassword] = useState("");
@@ -17,9 +18,10 @@ export const AuthScreen: React.FC<Props> = ({ onAuthenticated }) => {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    apiFetch<{ has_users: boolean }>("/api/v1/auth/status")
+    apiFetch<{ has_users: boolean; registration_open?: boolean }>("/api/v1/auth/status")
       .then((res) => {
         setHasUsers(res.has_users);
+        setRegistrationOpen(Boolean(res.registration_open));
         if (!res.has_users) {
           setMode("register");
         }
@@ -67,10 +69,11 @@ export const AuthScreen: React.FC<Props> = ({ onAuthenticated }) => {
           {hasUsers === false && (
             <div className="rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-3.5 py-2.5 text-xs text-cyan-200">
               First-run setup: the first registered account becomes the workspace administrator.
-              Subsequent accounts default to <span className="font-mono">analyst</span> only.
+              After that, administrators create accounts in Settings.
             </div>
           )}
 
+          {registrationOpen && (
           <div className="flex rounded-lg border border-slate-800 bg-slate-950 p-1 text-sm">
             <button
               type="button"
@@ -95,6 +98,12 @@ export const AuthScreen: React.FC<Props> = ({ onAuthenticated }) => {
               Create account
             </button>
           </div>
+          )}
+          {!registrationOpen && hasUsers && (
+            <p className="text-xs text-slate-400">
+              Accounts are created by an administrator. Ask your workspace admin for access.
+            </p>
+          )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
             {mode === "register" && (
@@ -127,8 +136,8 @@ export const AuthScreen: React.FC<Props> = ({ onAuthenticated }) => {
                 className="input"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder={mode === "register" ? "Minimum 8 characters" : "••••••••"}
-                minLength={mode === "register" ? 8 : 1}
+                placeholder={mode === "register" ? "Minimum 12 characters" : "••••••••"}
+                minLength={mode === "register" ? 12 : 1}
                 required
               />
             </div>

@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import base64
 import json
+import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -57,6 +58,7 @@ class _Api:
         self.c = client
         self.tokens: dict[str, dict[str, str]] = {}
         self.log: list[str] = []
+        self.timings: list[tuple[str, float]] = []  # (step, seconds) for evaluations
 
     def login(self, who: str) -> None:
         r = self.c.post("/api/v1/auth/login", json={"email": f"{who}@demo.test",
@@ -65,11 +67,18 @@ class _Api:
         self.tokens[who] = {"Authorization": f"Bearer {r.json()['access_token']}"}
 
     def register(self, who: str) -> str:
-        r = self.c.post("/api/v1/auth/register", json={
-            "email": f"{who}@demo.test", "display_name": who, "password": PASSWORD})
-        self._ok(r, f"register {who}")
-        self.tokens[who] = {"Authorization": f"Bearer {r.json()['access_token']}"}
-        return str(r.json()["user"]["id"])
+        """Bootstrap the first admin; later accounts are created by that admin."""
+        if not self.tokens:
+            r = self.c.post("/api/v1/auth/register", json={
+                "email": f"{who}@demo.test", "display_name": who, "password": PASSWORD})
+            self._ok(r, f"register {who}")
+            self.tokens[who] = {"Authorization": f"Bearer {r.json()['access_token']}"}
+            return str(r.json()["user"]["id"])
+        uid = self.call("admin", "POST", "/api/v1/admin/users", f"create {who}", {
+            "email": f"{who}@demo.test", "display_name": who, "password": PASSWORD,
+            "roles": ["analyst"]})["id"]
+        self.login(who)
+        return str(uid)
 
     @staticmethod
     def _ok(r: Any, what: str, codes: tuple[int, ...] = (200, 201)) -> None:
@@ -78,7 +87,9 @@ class _Api:
 
     def call(self, who: str, method: str, path: str, what: str, body: Any = None,
              codes: tuple[int, ...] = (200, 201)) -> Any:
+        t0 = time.perf_counter()
         r = self.c.request(method, path, headers=self.tokens[who], json=body)
+        self.timings.append((what, time.perf_counter() - t0))
         self._ok(r, what, codes)
         self.log.append(f"{who}: {what}")
         return r.json() if r.headers.get("content-type", "").startswith("application/json") \
@@ -292,4 +303,5 @@ def run_demo(*, platform: Platform, fixture_state: FixtureState, workdir: Path,
                people={"analyst": "ana", "approver": "aaron", "auditor": "admin",
                        "reviewer": "rita"})
     (workdir / "demo_summary.json").write_text(json.dumps(out, indent=2, default=str))
+    out["timings"] = api.timings
     return out

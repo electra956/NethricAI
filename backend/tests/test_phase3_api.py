@@ -17,6 +17,7 @@ from secassess.labs.demo_fixture import FIXTURE_USERS, MFA_CODE, create_demo_app
 from secassess.policy.service import PolicyConfig
 from secassess.storage.orm import EvidenceBlobRow, ReconObservationRow
 
+from .auth_support import register_user
 from .phase3_support import FakeDriver
 
 PORT = 8765
@@ -41,11 +42,7 @@ def _client(tmp_path: Path, *, workers: bool = True, driver: bool = True,
 
 
 def _register(c: TestClient, email: str) -> dict[str, str]:
-    r = c.post("/api/v1/auth/register",
-               json={"email": email, "display_name": email.split("@")[0],
-                     "password": "StrongPass123!"})
-    assert r.status_code == 201, r.text
-    return {"Authorization": f"Bearer {r.json()['access_token']}"}
+    return register_user(c, email)[1]
 
 
 def _bootstrap(c: TestClient) -> tuple[dict[str, str], dict[str, str], str, str]:

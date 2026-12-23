@@ -6,7 +6,7 @@ from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import desc, select
+from sqlalchemy import delete, desc, select
 
 from secassess.contracts.common import Role, new_id, utcnow
 from secassess.contracts.engagement import (
@@ -27,6 +27,7 @@ from .orm import (
     ProjectMemberRow,
     ProjectRow,
     RegistryEntryRow,
+    RevokedTokenRow,
     TaskEventRow,
     TaskRow,
     UserRow,
@@ -55,6 +56,45 @@ class UserRepository:
 
     def set_roles(self, user_id: str, roles: Sequence[Role]) -> UserRow | None:
         return _set_user_roles(self._db, user_id, roles)
+
+    # ---- Phase 9: session revocation and account state (ADR-049)
+    def revoke_token(self, jti: str, user_id: str, exp: int) -> None:
+        with self._db.session() as sess:
+            if sess.get(RevokedTokenRow, jti) is None:
+                sess.add(RevokedTokenRow(
+                    jti=jti, user_id=user_id, revoked_at=datetime.now(UTC),
+                    expires_at=datetime.fromtimestamp(exp, UTC)))
+
+    def is_token_revoked(self, jti: str) -> bool:
+        if not jti:
+            return False
+        with self._db.session() as sess:
+            return sess.get(RevokedTokenRow, jti) is not None
+
+    def purge_expired_revocations(self) -> int:
+        with self._db.session() as sess:
+            res = sess.execute(delete(RevokedTokenRow).where(
+                RevokedTokenRow.expires_at < datetime.now(UTC)))
+            return int(getattr(res, "rowcount", 0) or 0)
+
+    def revoke_sessions(self, user_id: str) -> UserRow | None:
+        """Invalidate every token issued to the user up to now."""
+        with self._db.session() as sess:
+            row = sess.get(UserRow, user_id)
+            if row is None:
+                return None
+            row.sessions_valid_after = datetime.now(UTC)
+            return row
+
+    def set_active(self, user_id: str, active: bool) -> UserRow | None:
+        with self._db.session() as sess:
+            row = sess.get(UserRow, user_id)
+            if row is None:
+                return None
+            row.is_active = active
+            if not active:
+                row.sessions_valid_after = datetime.now(UTC)
+            return row
 
     def list_all(self) -> list[UserRow]:
         return _list_users(self._db)

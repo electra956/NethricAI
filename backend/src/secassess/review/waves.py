@@ -142,7 +142,7 @@ class PacketBuilder:
                        "endpoints": [e.label for e in v.endpoints],
                        "auth": sorted({str(a["requirement"]) for a in v.auth})} for v in views],
             observations=[{"id": o.id, "kind": o.kind, "module": o.module.value,
-                           "subject": o.subject, "attributes": dict(o.attributes),
+                           "subject": o.subject, "attributes": _reviewable(o.attributes),
                            "scope_status": o.scope_status.value,
                            "evidence_refs": list(o.evidence_refs)} for o in obs],
             expected=list(expected.values()),
@@ -151,6 +151,14 @@ class PacketBuilder:
             impact={v.node.id: analyze(g, [v.node.id]) for v in views},
             should_stop=should_stop,
         )
+
+
+def _reviewable(attrs: Any) -> dict[str, Any]:
+    """Attributes a specialist may reason over: contradicted ones are withheld (ADR-056);
+    the names stay visible so the specialist can report missing evidence instead."""
+    conflicted = attrs.get("conflicting_attributes")
+    names = set(conflicted) if isinstance(conflicted, tuple) else set()
+    return {k: v for k, v in attrs.items() if k not in names}
 
 
 class ReviewWaveRunner:

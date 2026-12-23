@@ -19,6 +19,7 @@ from typing import Any, Protocol
 from uuid import uuid4
 
 from secassess.contracts.orchestrator import AuthorizationRef
+from secassess.security.egress import EgressDeniedError, require_external_allowed
 from secassess.security.redaction import redact_value
 
 MAX_PAYLOAD_CHARS = 2000
@@ -90,6 +91,11 @@ def tracer_factory_from_env(
     def factory(authz: AuthorizationRef) -> RunTracer:
         if not enabled or not trace_allowed(authz):
             return NullTracer()
+        endpoint = os.environ.get("LANGSMITH_ENDPOINT", "https://api.smith.langchain.com")
+        try:
+            require_external_allowed(endpoint, "trace export")
+        except EgressDeniedError:
+            return NullTracer()  # fail closed: no export to a non-allow-listed host
         if client_factory is not None:
             client = client_factory()
         else:

@@ -64,7 +64,12 @@ def main() -> None:
             r = c.post("/api/v1/auth/login", json={"email": email, "password": "DemoPass123!"})
         return {"Authorization": f"Bearer {r.json()['access_token']}"}
 
-    admin, analyst = reg("admin@demo.test"), reg("analyst@demo.test")
+    admin = reg("admin@demo.test")
+    # Registration is closed after the bootstrap admin (ADR-049): the admin creates users.
+    c.post("/api/v1/admin/users", headers=admin, json={
+        "email": "analyst@demo.test", "display_name": "analyst", "password": "DemoPass123!",
+        "roles": ["analyst"]})
+    analyst = reg("analyst@demo.test")
     pid = c.post("/api/v1/projects", headers=admin, json={"name": "Acme demo (lab)"}).json()["id"]
     c.post(f"/api/v1/projects/{pid}/members", headers=admin,
            json={"email": "analyst@demo.test", "roles": ["analyst"]})

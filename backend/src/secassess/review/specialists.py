@@ -181,7 +181,7 @@ class SessionReviewer(_Base):
                 (k, False) for k in ("httponly",) if a.get(k) is False]
             if origin.startswith("https://") and a.get("secure") is False:
                 gaps.append(("secure", False))
-            if a.get("samesite") is None:
+            if "samesite" in a and a["samesite"] is None:  # withheld/unknown is not absent
                 gaps.append(("samesite", None))
             if not gaps:
                 continue

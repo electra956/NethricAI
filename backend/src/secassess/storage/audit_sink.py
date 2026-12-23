@@ -8,7 +8,7 @@ from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import desc, select
+from sqlalchemy import desc, func, select
 
 from secassess.audit.log import _hash_payload, verify_chain
 from secassess.contracts.audit import GENESIS_HASH, AuditAction, AuditEvent
@@ -134,3 +134,15 @@ class DatabaseAuditLog:
 
     def verify_all(self) -> list[str]:
         return verify_chain(self.events(), self._signer)
+
+    def count(self) -> int:
+        with self._db.session() as sess:
+            return int(sess.execute(select(func.count()).select_from(AuditEventRow)).scalar_one())
+
+    def latest(self, action: AuditAction) -> AuditEvent | None:
+        with self._db.session() as sess:
+            row = sess.execute(
+                select(AuditEventRow).where(AuditEventRow.action == action.value)
+                .order_by(AuditEventRow.seq.desc()).limit(1)
+            ).scalar_one_or_none()
+            return _row_to_event(row) if row is not None else None

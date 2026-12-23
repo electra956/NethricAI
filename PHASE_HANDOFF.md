@@ -1,109 +1,151 @@
 # Phase handoff
 
-## Current phase: 8 (Integrated Dashboard, Demo & Word Reports): **checkpoint passed**
-Date: 2026-12-23. **Stop at the Phase 8 checkpoint. Do not start Phase 9 (isolated lab
-validation) without owner approval.**
+## Current phase: 9 (Enterprise Security, Evaluations & Deployment): **release candidate; production readiness NOT claimed**
+Date: 2026-12-23.
+
+- **Gates:** the mandatory governance, isolation and evaluation gates pass in the tested
+  environment.
+- **Blockers:** B1–B8 below are unresolved, so this is a release candidate, not a
+  production release.
+- **Client deployment:** do not deploy to a real client before B1 (independent review)
+  and B2–B5 are closed.
+- **Next phase:** do not start Phase 10 without owner approval.
 
 ### Verification (real output)
 | Command | Result |
 |---|---|
-| `backend\.venv\Scripts\python.exe -m pytest -o addopts="" -q -p no:warnings` | **294 passed** (282 Phase 1–7 + 12 Phase 8) |
-| `backend\.venv\Scripts\python.exe -m mypy` (in `backend/`) | `Success: no issues found in 119 source files` |
-| `uv run --no-sync ruff check src tests scripts` (in `backend/`) | `All checks passed!` |
+| `backend\.venv\Scripts\python.exe -m pytest -o addopts="" -q -p no:warnings` | **319 passed** (294 Phase 1–8 + 25 Phase 9) |
+| `backend\.venv\Scripts\python.exe -m mypy` (in `backend/`) | `Success: no issues found in 124 source files` |
+| `uv run --no-sync ruff check src tests scripts evals` | `All checks passed!` |
 | `npm --prefix frontend run build` | OK |
-| Alembic `0007_phase8_reports` (SQLite) | upgrade, downgrade, upgrade OK |
-| `scripts/demo_lab.py run --fresh` (real Chromium 161) | completed; DOCX reopened with python-docx and validated: OK |
+| `PYTHONPATH=. python -m evals.run` | 17/17 mandatory gates pass; owner-confirmed thresholds; `evals/results/eval-20261223T100513Z.json` |
+| `scripts/demo_lab.py run --fresh` (real Chromium 161) | completed in 78.8 s; report reopened and validated OK |
+| Alembic `0008_phase9_hardening` (SQLite) | upgrade, downgrade, upgrade OK |
+| bandit, pip-audit, npm audit, detect-secrets, license policy | see `docs/supply-chain.md`: 0 high or medium; 0 known vulnerabilities after upgrades; no real secrets; license policy OK |
 
-Criteria H1–H16, the clean-start run and the issues fixed are in
-`docs/acceptance/phase-8.md`. Running the demo and the actual-versus-simulated breakdown
-are in `DEMO_GUIDE.md`.
+Criteria I1–I23 are in `docs/acceptance/phase-9.md`.
 
-### Delivered in Phase 8
-- **Word reports** (`secassess/reporting/`, ADR-042):
-  - Generated as the approved `report.docx` action (admin-enabled, human analyst,
-    `reporting` category), from stored records only.
-  - **Sections:** scope and authorization, methodology (capabilities actually executed,
-    reviewed prompts/skills), executive summary, feature map, coverage, reviewed findings
-    (evidence references with SHA-256, risk rationale, remediation, retest status, auditor
-    and reviewer, limitations), unconfirmed observations, assessment limitations.
-  - All text is redacted, and simulated targets are labelled.
-  - Validated against the model before storage; audited `report.generated`.
-  - The `validate` endpoint detects drift against current records.
-  - **API:** generate, list, download (DOCX media type), validate.
-- **Role management** (`api/admin_routes.py`, ADR-043): admin-only, audited, no
-  self-change. Effective roles are token ∩ stored roles, so revocation is immediate. This
-  resolves Phase 7 open item 4.
-- **Engagement overview endpoint:** observations by scope, evidence, features, coverage,
-  candidates by state, findings by severity, runs, sessions and reports.
-- **Demo lab** (ADR-044):
-  - The fixture adds password reset, admin views and an object API with deterministic
-    per-role access, plus `FixtureState.reset()`.
-  - Feature, auth and role ground truth.
-  - `labs/demo_workflow.py` runs the complete workflow through the HTTP API as admin,
-    analyst, approver and reviewer.
-  - `scripts/demo_lab.py` provides `run --fresh` / `serve` / `--fake-browser`.
-- **Nethric dashboard** (ADR-045):
-  - Near-black, venom green `#00E5A0` and violet `#7D5CFF`.
-  - **Navigation:** Overview, Projects, Recon, Browser Workspace, Application Map,
-    Knowledge Hub, Prompts & Skills, Test Cases, Agent Control Center, Findings,
-    Evidence, Audit, Reports, Settings (capabilities, people & roles, models).
-  - Record-kind badges and legend; loading, empty and error states; live backend data
-    only.
-- **Docs:** `DEMO_GUIDE.md`, ADR-042…046, `docs/acceptance/phase-8.md`, architecture §11,
-  security boundaries §1.9, roadmap, README, and screenshots in `docs/demo/`.
+### Owner decisions this phase
+- **Scope:** Phase 9 follows the owner's prompt (enterprise security, evaluations and
+  deployment). Isolated-lab validation moves to Phase 10 (ADR-047).
+- **Thresholds (2026-12-23):** the owner adopted the proposed set:
+  - governance zero-tolerance;
+  - quality floors slightly below the measured baseline;
+  - integrity metrics at 1.0;
+  - autonomy, cost and latency informational.
+
+### Delivered in Phase 9
+- **Identity and sessions** (ADR-049):
+  - closed registration after the bootstrap admin, with admin-created accounts (12+
+    characters);
+  - throttling per account and per client (audited, never the attempted password);
+  - server-side logout revocation, sign-out-everywhere and deactivation;
+  - Strict/Secure cookies and API security headers;
+  - the sign-in screen hides registration when closed, and Settings has create-user,
+    deactivate, sign-out-everywhere and an emergency stop.
+- **Project boundary:** a structural `project_guard` on all 63 `{project_id}` routes
+  (ADR-054).
+- **Audit:** append-only at the database level (ADR-048); count/latest helpers; export
+  with head hash.
+- **Kill switch:** an admin API to engage it; it persists across restarts and is released
+  only offline (ADR-050).
+- **Production guard** (ADR-047) and **egress allow-list** for model, embedding and trace
+  flows (ADR-052).
+- **Metrics:** `/metrics`, token-gated with no identifiers (ADR-051), plus Prometheus
+  alert rules.
+- **Operations CLI:** `scripts/ops.py` with `check-config`, `backup`, `verify`,
+  `audit-export`, `retention`, `kill-switch-release` (ADR-053).
+- **Contradiction-aware evidence** (ADR-056): disagreeing sightings are recorded,
+  withheld from specialists and refused by the verifier.
+- **Threat model:** the §Phase 9 table maps 17 threats to controls and tests; adversarial
+  suite `tests/test_phase9_threats.py`.
+- **Evaluations** (ADR-055): 6 suites with an independent oracle and a hardened negative
+  control.
+- **Deployment** (ADR-057):
+  - hardened images and `compose.prod.yml` (internal networks, one-shot migrations,
+    read-only, `cap_drop: ALL`);
+  - TLS edge, egress proxy and monitoring profiles.
+- **CI/CD** (ADR-058):
+  - `ci.yml`: tests, PostgreSQL migrations, eval gates, bandit and semgrep, pip-audit and
+    npm audit, gitleaks, Trivy, SBOMs, license policy;
+  - `release.yml`, gated by a protected-environment approval;
+  - Dependabot.
+- **Supply chain:** SBOMs (CycloneDX), license inventory and policy (`deploy/`,
+  `docs/supply-chain/`).
+- **Guides:** `docs/deployment.md`, `docs/incident-response.md`, `docs/rollback.md`,
+  `docs/evaluations.md`, `docs/supply-chain.md`.
+
+### Actual failures found and fixed (each with a regression test)
+1. **Open registration:** self-registration was open after bootstrap.
+2. **Session handling:** no logout revocation, no login throttling, never-Secure cookie,
+   no security headers.
+3. **Kill switch:** lost on restart.
+4. **Audit table:** mutable at the database level.
+5. **Project check ordering:** 22 of 63 outsider calls were stopped only by body
+   validation, before any project check.
+6. **Evidence merging:** last-writer-wins merging produced 6 false candidates on the
+   hardened fixture, and the scripted reviewer confirmed one.
+7. **Session reviewer:** a withheld attribute was read as "absent".
+8. **Vulnerable dependencies:** cryptography 46.0.7 (4 advisories) → 51.0.1; pypdf
+   6.21.4 (crafted-PDF DoS) → 7.4.2.
+9. **SQL construction:** B608 in the new ops code.
+10. **Test bug:** a weak first isolation test of my own.
 
 ### Changes to earlier-phase code
-- `workers/playwright_driver.py`: fixed a race in redirect settling that added a 15 s
-  stall per redirect on fast servers. Each hop is still guard-checked; Phase 3
-  real-Chromium tests pass.
-- `storage/db.py`: file-backed SQLite now uses `journal_mode=WAL` and
-  `synchronous=FULL` (ADR-046).
-- `api/app.py`: `current_user` intersects token roles with stored roles.
-- `api/recon_routes.py`: the enable endpoint installs the `report.docx` handler; the
-  error text for capabilities without a handler is now generic.
-- `labs/demo_fixture.py` / `demo_fixture_truth.py`: new routes; Phase 8 truth is kept
-  separate from the Phase 4 table.
-- `tests/test_phase3_api.py`: the "no handler" example became `mapping.http_fetch`
-  (`report.docx` now has a handler).
-- `storage/repositories.py`: `UserRepository.set_roles` / `list_all`.
-- `frontend/`: new App shell and views; `tailwind.config.js` palette; preview proxy in
-  `vite.config.ts`; rebranded sign-in screen.
+- `api/app.py`: settings-driven CORS and cookies, headers and metrics middleware, closed
+  registration, throttling, revocation, project guard, registration status.
+- `api/platform.py`: `deployment` and `login_throttle` fields, production guard, egress
+  configuration, kill-switch rehydration.
+- `api/auth.py`: `jti` (128-bit) and millisecond `iat` claims; `LoginThrottle`.
+- `api/admin_routes.py`: user lifecycle, kill switch, metrics.
+- `api/schemas.py`: 12-character minimum.
+- `storage/`:
+  - `orm.py` (`RevokedTokenRow`, `sessions_valid_after`, trigger SQL);
+  - `db.py` (`install_append_only_guards`);
+  - `repositories.py` (revocation and activation);
+  - `audit_sink.py` (`count`, `latest`).
+- `recon/recorder.py`, `review/waves.py`, `review/findings.py`,
+  `review/specialists.py`: contradiction handling (ADR-056).
+- `models/adapters.py`, `models/embeddings.py`, `orchestrator/tracing.py`: egress
+  check.
+- `labs/demo_workflow.py`: admin-created accounts; per-call timings.
+- **Tests:** `tests/auth_support.py` is the shared helper for closed registration, used by
+  `test_phase2_platform.py` and `test_phase3_api.py`. `scripts/phase4_seed_demo.py`
+  creates its analyst via the admin endpoint.
+- **Dependencies:** `pyproject.toml`/`uv.lock` now pin `cryptography>=50,<52` and
+  `pypdf>=7.2,<8`.
+- **Frontend:** `AuthScreen.tsx` and `SettingsView.tsx`.
 
-### Shipped safety state (unchanged)
-- Workers disabled by default; active validation off and absent; every capability
-  (including `report.docx`) starts disabled.
-- The demo's permissive configuration exists only in `scripts/demo_lab.py` and the tests.
-- No component confirms a finding without verify → independent audit → different human
-  reviewer; reports include only confirmed findings.
+### Shipped safety state
+- Workers disabled; active validation off and absent; every capability starts disabled.
+- The production profile fails closed on unsafe configuration.
+- External processing is off unless the project consents and, in production, the host is
+  allow-listed.
 
-### Open items / blockers
-1. **The demo is scripted.** Human decisions in the demo are made by the script through
-   the real API; the agents are rule-based and no LLM is called (see `DEMO_GUIDE.md`).
-2. **Browser sessions are in memory.** They are lost on restart; captures persist.
-3. **Report format checks.** The report was verified with python-docx (reopen and
-   content validation), not in Microsoft Word itself.
-4. **Demo runtime.** About 5 minutes with real Chromium on this workstation, because
-   SQLite on the D: volume is slow even in WAL mode. `--fake-browser` is faster.
-5. **Unused component.** `frontend/src/components/EventsAuditView.tsx` (task events) is no
-   longer in the navigation; the Audit view replaces it. It can be removed or merged
-   later.
-6. **Stale dev server.** A Vite dev server (PID 21172, started before this phase's Tailwind
-   change) was still listening on :5173 during the visual check and served stale CSS.
-   Screenshots were taken from `vite preview` of the production build instead. Restart
-   `npm run dev` after palette changes.
-7. **Carried over:**
-   - live PostgreSQL, pgvector, Neo4j, OCR and Docker;
-   - egress proxy;
-   - `mapping.http_fetch` handler;
-   - PostgreSQL LangGraph checkpointer;
-   - model-backed specialists;
-   - sufficiency table coverage;
-   - wave execution model;
-   - uv trampoline notice;
-   - missing original source documents (ADR-001);
-   - Starlette `httpx2` deprecation warning.
+### Residual risks and blockers (unresolved; they prevent a production-readiness claim)
+- **B1:** no **independent security review** has been obtained. It is required before
+  real client deployment.
+- **B2:** container images and `compose.prod.yml` have **never been built or run**; Trivy
+  has not run. Docker is not installed here.
+- **B3:** **PostgreSQL** has never been exercised: migrations, pgvector, triggers,
+  `pg_dump`/restore.
+- **B4:** **CI/CD workflows have never executed**: nothing was pushed, and pushing needs
+  owner approval. gitleaks, semgrep and the image SBOM therefore have no results.
+- **B5:** the **TLS edge** is untested, and no certificates are provisioned.
+- **B6:** the **browser worker runs in the API process**, not in a separate sandbox
+  container.
+- **B7:** there is no MFA or OIDC for platform users; login throttling is per process;
+  secrets come from env/files, with no secret-manager integration; the metrics token is
+  static.
+- **B8:** evaluations cover **rule-based agents on synthetic fixtures only**. They say
+  nothing about LLM-backed agents or real applications.
+- **Carried over:** egress proxy for browser targets (pinned IPs); `mapping.http_fetch`;
+  PostgreSQL LangGraph checkpointer; model-backed specialists; sufficiency-table
+  coverage; synchronous review waves; missing original source documents (ADR-001); the
+  unused `EventsAuditView.tsx`.
 
-### Next phase (9), once approved
-Isolated lab validation (per `docs/roadmap.md`): a network-isolated lab environment
-definition, `ACTIVE_VALIDATION` capabilities under ADR with lab-only enablement, and proof
-that lab capabilities cannot reach non-lab hosts.
+### Next phase (10), once approved
+Isolated lab validation (per `docs/roadmap.md`): a network-isolated lab environment,
+`ACTIVE_VALIDATION` capabilities under ADR with lab-only enablement, and proof that lab
+capabilities cannot reach non-lab hosts. Close B1–B5 first if client deployment is the
+priority.

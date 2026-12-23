@@ -10,6 +10,8 @@ import hashlib
 import hmac
 import json
 import secrets
+import threading
+import time
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
@@ -53,6 +55,8 @@ class SessionClaims:
     display_name: str
     roles: frozenset[Role]
     exp: int
+    jti: str = ""
+    iat: int = 0
 
     def to_principal(self) -> Principal:
         return Principal(
@@ -76,14 +80,16 @@ class TokenService:
         display_name: str,
         roles: frozenset[Role],
     ) -> str:
-        exp = int((datetime.now(UTC) + self._ttl).timestamp())
+        now = datetime.now(UTC)
+        exp = int((now + self._ttl).timestamp())
         payload = {
+            "iat": int(now.timestamp() * 1000),  # milliseconds
             "sub": user_id,
             "email": email,
             "name": display_name,
             "roles": sorted(r.value for r in roles),
             "exp": exp,
-            "jti": secrets.token_hex(8),
+            "jti": secrets.token_hex(16),
         }
         raw = json.dumps(payload, separators=(",", ":"), sort_keys=True).encode("utf-8")
         b64 = base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
@@ -109,6 +115,42 @@ class TokenService:
                 display_name=str(data["name"]),
                 roles=frozenset(Role(r) for r in data.get("roles", [])),
                 exp=exp,
+                jti=str(data.get("jti", "")),
+                iat=int(data.get("iat", 0)),
             )
         except Exception:
             return None
+
+
+class LoginThrottle:
+    """Fixed-window failed-login limiter per account and per client address (ADR-049).
+
+    In-memory, so it applies per API process; a multi-instance deployment needs a shared
+    store (recorded as a residual risk). Successful logins clear the account counter.
+    """
+
+    def __init__(self, max_failures: int, window_seconds: int) -> None:
+        self._max = max_failures
+        self._window = window_seconds
+        self._fails: dict[str, list[float]] = {}
+        self._lock = threading.Lock()
+
+    def _recent(self, key: str, now: float) -> list[float]:
+        kept = [t for t in self._fails.get(key, []) if now - t < self._window]
+        self._fails[key] = kept
+        return kept
+
+    def blocked(self, *keys: str) -> bool:
+        now = time.monotonic()
+        with self._lock:
+            return any(len(self._recent(k, now)) >= self._max for k in keys)
+
+    def failure(self, *keys: str) -> None:
+        now = time.monotonic()
+        with self._lock:
+            for k in keys:
+                self._recent(k, now).append(now)
+
+    def success(self, key: str) -> None:
+        with self._lock:
+            self._fails.pop(key, None)

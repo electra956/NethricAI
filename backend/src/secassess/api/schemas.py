@@ -29,7 +29,7 @@ class ApiModel(BaseModel):
 class RegisterRequest(ApiModel):
     email: str = Field(min_length=3, max_length=255)
     display_name: str = Field(min_length=1, max_length=120)
-    password: str = Field(min_length=8, max_length=200)
+    password: str = Field(min_length=12, max_length=200)  # Phase 9: same as admin-created
 
     @field_validator("email")
     @classmethod

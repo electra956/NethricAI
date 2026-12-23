@@ -121,6 +121,11 @@ def _attr(o: ReconObservation, name: str) -> Any:
     return list(v) if isinstance(v, tuple) else v
 
 
+def _conflicts(o: ReconObservation) -> tuple[str, ...]:
+    v = o.attributes.get("conflicting_attributes")
+    return v if isinstance(v, tuple) else ()
+
+
 @dataclass(frozen=True)
 class CandidateView:
     candidate: CandidateFinding
@@ -327,6 +332,9 @@ class FindingService:
             actual = _attr(o, a.attribute)
             if actual != a.equals:
                 asserts.append(f"{o.id}.{a.attribute} is {actual!r}, not {a.equals!r}")
+            elif a.attribute in _conflicts(o):
+                asserts.append(f"{o.id}.{a.attribute} has conflicting sightings; reconcile "
+                               "the evidence before relying on it")
             kinds.add(o.kind)
         checks.append(Check(name="scope_binding", ok=not scope, detail="; ".join(scope)[:500]
                             or "all cited observations are in scope and in the evidence"))

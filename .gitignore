@@ -24,3 +24,10 @@ secassess_checkpoints.db
 backend/demo_lab_data/
 *.db-wal
 *.db-shm
+
+# Phase 9: deployment secrets and local eval scratch
+deploy/.env.production
+deploy/secrets/
+# Templates with placeholders only (never real values)
+!.env.example
+!deploy/.env.production.example

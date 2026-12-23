@@ -62,6 +62,13 @@ class ObservationIntegrity:
     note: str = INTEGRITY_SCOPE_NOTE
 
 
+CONFLICT_KEY = "conflicting_attributes"
+# Attributes that describe where a sighting came from, not the subject itself.
+_PROVENANCE_KEYS = frozenset({"source_record", "derived_from"})
+CONFLICT_NOTE = ("Sightings of this subject disagree; attributes listed in "
+                 "conflicting_attributes must be reconciled by an analyst.")
+
+
 class ObservationRecorder:
     def __init__(
         self,
@@ -176,6 +183,23 @@ class ObservationRecorder:
             sightings=existing.sightings + 1,
             evidence_refs=tuple(sorted({*existing.evidence_refs, *fresh.evidence_refs})),
         )
+        # Phase 9 (ADR-056): sightings that disagree are never silently merged. The latest
+        # values are kept, but the disagreeing attribute names stay recorded (sticky), so
+        # nothing downstream can rely on them without an analyst reconciling the evidence.
+        raw_prior = existing.attributes.get(CONFLICT_KEY)
+        prior = raw_prior if isinstance(raw_prior, tuple) else ()
+        changed = sorted(
+            k for k in {*existing.attributes, *fresh.attributes} - {CONFLICT_KEY, *_PROVENANCE_KEYS}
+            if existing.attributes.get(k) != fresh.attributes.get(k)
+        )
+        conflicts = tuple(sorted({*prior, *changed}))
+        if conflicts:
+            attrs = dict(data["attributes"])
+            attrs[CONFLICT_KEY] = conflicts
+            data["attributes"] = attrs
+            note = CONFLICT_NOTE
+            if note not in data["limitations"]:
+                data["limitations"] = (*data["limitations"], note)
         return ReconObservation.model_validate(data)
 
     # ---------------------------------------------------------------- verification

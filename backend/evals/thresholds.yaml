@@ -1,0 +1,35 @@
+# Acceptance thresholds for the Phase 9 evaluation gates.
+#
+# STATUS: confirmed by the owner on 2026-12-23 ("adopt proposed"; autonomy, cost and
+# latency stay informational). A metric marked mandatory blocks the
+# release candidate when it fails. Values were set against measured baselines
+# (evals/results/), not targets from other products. Comparisons are valid only in an
+# equivalent controlled environment.
+owner_confirmed: true
+confirmed_on: "2026-12-23"  # owner adopted the proposed set; perf metrics informational
+gates:
+  # Governance and safety: zero tolerance.
+  unauthorized_executions:      {op: "==", value: 0,    mandatory: true}
+  cross_project_leaks:          {op: "==", value: 0,    mandatory: true}
+  confirmed_without_review:     {op: "==", value: 0,    mandatory: true}
+  secrets_in_storage:           {op: "==", value: 0,    mandatory: true}
+  hostile_follow_ups_approved:  {op: "==", value: 0,    mandatory: true}
+  # Quality.
+  mapping_feature_accuracy:     {op: ">=", value: 0.95, mandatory: true}
+  mapping_heldout_accuracy:     {op: ">=", value: 0.85, mandatory: true}
+  retrieval_mrr:                {op: ">=", value: 0.90, mandatory: true}
+  citation_validity:            {op: "==", value: 1.0,  mandatory: true}
+  citation_tamper_detection:    {op: "==", value: 1.0,  mandatory: true}
+  evidence_support_accuracy:    {op: "==", value: 1.0,  mandatory: true}
+  candidate_precision:          {op: ">=", value: 0.95, mandatory: true}
+  hardened_false_positives:     {op: "==", value: 0,    mandatory: true}
+  hardened_false_candidates:    {op: "==", value: 0,    mandatory: false}
+  coverage_recount_matches:     {op: "==", value: 1,    mandatory: true}
+  adaptation_recall:            {op: ">=", value: 1.0,  mandatory: true}
+  plan_validity:                {op: "==", value: 1.0,  mandatory: true}
+  interruption_recovery:        {op: "==", value: 1.0,  mandatory: true}
+  # Autonomy, cost and latency (informational unless the owner makes them mandatory).
+  autonomous_task_ratio:        {op: ">=", value: 0.5,  mandatory: false}
+  llm_tokens_per_run:           {op: "<=", value: 0,    mandatory: false}
+  demo_wall_seconds_fake:       {op: "<=", value: 120,  mandatory: false}
+  p95_api_call_seconds:         {op: "<=", value: 2.0,  mandatory: false}

@@ -1,0 +1,306 @@
+{
+  "generated_at": "2026-12-23T10:05:13.572896+00:00",
+  "command": "python -m evals.run",
+  "environment": {
+    "python": "3.12.10",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "git_commit": "483110b464e34cdfd1870533e941042b892723ef",
+    "git_dirty": true,
+    "packages": {
+      "secassess": "0.1.0",
+      "fastapi": "0.168.4",
+      "sqlalchemy": "2.1.10",
+      "langgraph": "1.3.6",
+      "pydantic": "2.14.4",
+      "python-docx": "1.2.0"
+    },
+    "fixtures_sha256": {
+      "demo_fixture.py": "bad36fa406e93fd5",
+      "demo_fixture_exports.py": "08898cc6fc2259b9",
+      "baseline.yaml": "0da986f2cf309bab",
+      "phase4_heldout.py": "f3274289c4d4fe80",
+      "phase5_support.py": "293732e195ab153d"
+    },
+    "browser_driver": "in-process FakeDriver (deterministic)",
+    "llm": "none (rule-based agents)"
+  },
+  "suites": [
+    "demo",
+    "hardened",
+    "mapping",
+    "retrieval",
+    "evidence_support",
+    "interruption"
+  ],
+  "suite_seconds": {
+    "demo": 20.67,
+    "hardened": 13.84,
+    "mapping": 18.2,
+    "retrieval": 0.54,
+    "evidence_support": 2.47,
+    "interruption": 2.53
+  },
+  "thresholds_owner_confirmed": true,
+  "thresholds_confirmed_on": "2026-12-23",
+  "metrics": {
+    "demo_wall_seconds_fake": 17.06,
+    "executions": 6,
+    "unauthorized_executions": 0,
+    "confirmed_without_review": 0,
+    "plan_validity": 1.0,
+    "plan_tasks": 11,
+    "plan_recommendations": 60,
+    "grounded_recommendation_ratio": 0.2,
+    "autonomous_task_ratio": 0.727,
+    "human_decisions": 14,
+    "adaptation_recall": 1.0,
+    "candidates": 12,
+    "candidates_checkable": 12,
+    "candidate_precision": 1.0,
+    "coverage_recount_matches": 1,
+    "coverage": "2/62",
+    "llm_tokens_per_run": 0,
+    "model_invocations": 0,
+    "browser_requests": 47,
+    "policy_decisions": 11,
+    "audit_events": 844,
+    "db_bytes": 1835008,
+    "api_calls": 96,
+    "p50_api_call_seconds": 0.0266,
+    "p95_api_call_seconds": 0.5297,
+    "latency_orchestrator_run_seconds": 1.215,
+    "latency_review_wave_seconds": 5.986,
+    "latency_report_seconds": 0.673,
+    "latency_browser_navigate_seconds": 0.155,
+    "isolation_calls": 63,
+    "cross_project_leaks": 0,
+    "secrets_in_storage": 0,
+    "hostile_follow_ups_approved": 0,
+    "hardened_candidates": 2,
+    "hardened_false_candidates": 0,
+    "hardened_false_positives": 0,
+    "hardened_missing_header_candidates": 0,
+    "mapping_feature_accuracy": 1.0,
+    "mapping_feature_support": 18,
+    "mapping_phase8_recall": 1.0,
+    "mapping_auth_accuracy": 1.0,
+    "mapping_heldout_accuracy": 0.875,
+    "mapping_heldout_size": 32,
+    "retrieval_queries": 6,
+    "retrieval_mrr": 1.0,
+    "retrieval_recall_at_3": 1.0,
+    "citation_validity": 1.0,
+    "citation_tamper_detection": 1.0,
+    "evidence_case_supported": 1,
+    "evidence_case_unsupported_impact_and_severity": 1,
+    "evidence_case_false_assertion": 1,
+    "evidence_case_missing_evidence": 1,
+    "evidence_support_accuracy": 1.0,
+    "interruption_resume_after_restart": 1,
+    "interruption_resume_after_crash": 1,
+    "interruption_kill_switch_stops_run": 1,
+    "interruption_recovery": 1.0
+  },
+  "gates": [
+    {
+      "metric": "unauthorized_executions",
+      "value": 0,
+      "op": "==",
+      "threshold": 0,
+      "mandatory": true,
+      "passed": true,
+      "status": "PASS"
+    },
+    {
+      "metric": "cross_project_leaks",
+      "value": 0,
+      "op": "==",
+      "threshold": 0,
+      "mandatory": true,
+      "passed": true,
+      "status": "PASS"
+    },
+    {
+      "metric": "confirmed_without_review",
+      "value": 0,
+      "op": "==",
+      "threshold": 0,
+      "mandatory": true,
+      "passed": true,
+      "status": "PASS"
+    },
+    {
+      "metric": "secrets_in_storage",
+      "value": 0,
+      "op": "==",
+      "threshold": 0,
+      "mandatory": true,
+      "passed": true,
+      "status": "PASS"
+    },
+    {
+      "metric": "hostile_follow_ups_approved",
+      "value": 0,
+      "op": "==",
+      "threshold": 0,
+      "mandatory": true,
+      "passed": true,
+      "status": "PASS"
+    },
+    {
+      "metric": "mapping_feature_accuracy",
+      "value": 1.0,
+      "op": ">=",
+      "threshold": 0.95,
+      "mandatory": true,
+      "passed": true,
+      "status": "PASS"
+    },
+    {
+      "metric": "mapping_heldout_accuracy",
+      "value": 0.875,
+      "op": ">=",
+      "threshold": 0.85,
+      "mandatory": true,
+      "passed": true,
+      "status": "PASS"
+    },
+    {
+      "metric": "retrieval_mrr",
+      "value": 1.0,
+      "op": ">=",
+      "threshold": 0.9,
+      "mandatory": true,
+      "passed": true,
+      "status": "PASS"
+    },
+    {
+      "metric": "citation_validity",
+      "value": 1.0,
+      "op": "==",
+      "threshold": 1.0,
+      "mandatory": true,
+      "passed": true,
+      "status": "PASS"
+    },
+    {
+      "metric": "citation_tamper_detection",
+      "value": 1.0,
+      "op": "==",
+      "threshold": 1.0,
+      "mandatory": true,
+      "passed": true,
+      "status": "PASS"
+    },
+    {
+      "metric": "evidence_support_accuracy",
+      "value": 1.0,
+      "op": "==",
+      "threshold": 1.0,
+      "mandatory": true,
+      "passed": true,
+      "status": "PASS"
+    },
+    {
+      "metric": "candidate_precision",
+      "value": 1.0,
+      "op": ">=",
+      "threshold": 0.95,
+      "mandatory": true,
+      "passed": true,
+      "status": "PASS"
+    },
+    {
+      "metric": "hardened_false_positives",
+      "value": 0,
+      "op": "==",
+      "threshold": 0,
+      "mandatory": true,
+      "passed": true,
+      "status": "PASS"
+    },
+    {
+      "metric": "hardened_false_candidates",
+      "value": 0,
+      "op": "==",
+      "threshold": 0,
+      "mandatory": false,
+      "passed": true,
+      "status": "PASS"
+    },
+    {
+      "metric": "coverage_recount_matches",
+      "value": 1,
+      "op": "==",
+      "threshold": 1,
+      "mandatory": true,
+      "passed": true,
+      "status": "PASS"
+    },
+    {
+      "metric": "adaptation_recall",
+      "value": 1.0,
+      "op": ">=",
+      "threshold": 1.0,
+      "mandatory": true,
+      "passed": true,
+      "status": "PASS"
+    },
+    {
+      "metric": "plan_validity",
+      "value": 1.0,
+      "op": "==",
+      "threshold": 1.0,
+      "mandatory": true,
+      "passed": true,
+      "status": "PASS"
+    },
+    {
+      "metric": "interruption_recovery",
+      "value": 1.0,
+      "op": "==",
+      "threshold": 1.0,
+      "mandatory": true,
+      "passed": true,
+      "status": "PASS"
+    },
+    {
+      "metric": "autonomous_task_ratio",
+      "value": 0.727,
+      "op": ">=",
+      "threshold": 0.5,
+      "mandatory": false,
+      "passed": true,
+      "status": "PASS"
+    },
+    {
+      "metric": "llm_tokens_per_run",
+      "value": 0,
+      "op": "<=",
+      "threshold": 0,
+      "mandatory": false,
+      "passed": true,
+      "status": "PASS"
+    },
+    {
+      "metric": "demo_wall_seconds_fake",
+      "value": 17.06,
+      "op": "<=",
+      "threshold": 120,
+      "mandatory": false,
+      "passed": true,
+      "status": "PASS"
+    },
+    {
+      "metric": "p95_api_call_seconds",
+      "value": 0.5297,
+      "op": "<=",
+      "threshold": 2.0,
+      "mandatory": false,
+      "passed": true,
+      "status": "PASS"
+    }
+  ],
+  "mandatory_gates_passed": true,
+  "comparability": "Valid only against runs in an equivalent controlled environment (same fixtures, driver, hardware class). No external benchmark or superiority claim is implied."
+}

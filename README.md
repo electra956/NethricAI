@@ -11,6 +11,11 @@ cancellable.
 - Demo: [DEMO_GUIDE.md](DEMO_GUIDE.md) (clean-start, end-to-end demonstration on a
   simulated lab application)
 
-Current status: Phase 8 (integrated dashboard, demo lab and Word reports) is complete; see
-[PHASE_HANDOFF.md](PHASE_HANDOFF.md). Workers are disabled by default, every capability
+- Deploy and operate: [docs/deployment.md](docs/deployment.md),
+  [docs/incident-response.md](docs/incident-response.md), [docs/rollback.md](docs/rollback.md)
+
+Current status: Phase 9 (enterprise security, evaluations and deployment) produced a
+**release candidate**. It is not production-ready: an independent security review and
+the CI, container and PostgreSQL verification are still outstanding (see
+[PHASE_HANDOFF.md](PHASE_HANDOFF.md)). Workers are disabled by default, every capability
 starts disabled, and no active-validation capability exists.

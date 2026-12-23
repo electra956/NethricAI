@@ -137,6 +137,25 @@
     script, never in shipped configuration.
   - Demo credentials are throwaway and recreated on reset.
 
+### 1.10 Deployment, identity and operations boundary (Phase 9)
+- **Production guard:** the production profile refuses to start with unsafe
+  configuration: missing keys, non-PostgreSQL database, open registration, insecure
+  cookies, localhost CORS, or unacknowledged workers.
+- **Project boundary:** it is a structural dependency on every `{project_id}` route. It
+  runs before body validation and handler code, and outsiders get 404.
+- **Identity:**
+  - Only admins create accounts after bootstrap.
+  - Login is throttled per account and per client.
+  - Logout, sign-out-everywhere and deactivation revoke tokens server-side.
+  - Role revocation is immediate.
+- **Audit storage:** the audit table rejects UPDATE and DELETE in the database. The signed
+  chain plus exports remain the tamper evidence.
+- **Kill switch:** it persists across restarts and is released only offline by an
+  operator.
+- **External data flows:** model, embedding and trace calls need the project's consent and
+  (in production) an allow-listed host. Containers have no other egress route.
+- **Retention:** it deletes evidence bytes only, and is audited first.
+
 ## 2. Data and secret boundaries
 
 - `SecretRef` is an opaque handle. `InMemorySecretVault.resolve` requires the matching

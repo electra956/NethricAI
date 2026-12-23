@@ -13,6 +13,7 @@ from urllib.parse import urlsplit
 
 import httpx
 
+from secassess.security.egress import require_external_allowed
 from secassess.security.redaction import redact_text
 
 TIMEOUT = httpx.Timeout(30.0, connect=5.0)
@@ -47,6 +48,7 @@ class HttpEmbeddingAdapter:
             raise ValueError("unsupported embedding provider")
         if urlsplit(base_url).scheme not in {"http", "https"}:
             raise ValueError("base_url must be http(s)")
+        require_external_allowed(base_url, "embedding service")
         self._provider = provider
         self._base = base_url.rstrip("/")
         self._model = model

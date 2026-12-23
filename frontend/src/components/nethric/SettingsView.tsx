@@ -27,6 +27,30 @@ export const SettingsView: React.FC<{
   );
   const [err, setErr] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
+  const [nu, setNu] = useState({ email: "", display_name: "", password: "", role: "analyst" });
+  const [killReason, setKillReason] = useState("");
+
+  const call = async (fn: () => Promise<unknown>, ok: string) => {
+    setErr(null);
+    setMsg(null);
+    try {
+      await fn();
+      setMsg(ok);
+      users.reload();
+      onPolicyChanged();
+    } catch (e) {
+      setErr(errMsg(e));
+    }
+  };
+
+  const createUser = (e: React.FormEvent) => {
+    e.preventDefault();
+    call(() => apiFetch("/api/v1/admin/users", { method: "POST", body: JSON.stringify({
+      email: nu.email, display_name: nu.display_name || nu.email.split("@")[0],
+      password: nu.password, roles: [nu.role] }) }).then(() =>
+      setNu({ email: "", display_name: "", password: "", role: "analyst" })),
+      "Account created. Share the initial password through a secure channel.");
+  };
 
   const enable = async (id: string) => {
     setErr(null);
@@ -99,6 +123,18 @@ export const SettingsView: React.FC<{
           <Guard load={users}>
             {(list) => (
               <div className="space-y-2">
+                <form onSubmit={createUser} className="grid gap-2 rounded-lg border border-slate-800 p-3 md:grid-cols-[1fr_1fr_1fr_auto_auto]">
+                  <input className="input" type="email" required placeholder="email" aria-label="New user email"
+                    value={nu.email} onChange={(e) => setNu({ ...nu, email: e.target.value })} />
+                  <input className="input" placeholder="display name" aria-label="New user name"
+                    value={nu.display_name} onChange={(e) => setNu({ ...nu, display_name: e.target.value })} />
+                  <input className="input" type="password" required minLength={12} placeholder="initial password (12+)"
+                    aria-label="Initial password" value={nu.password} onChange={(e) => setNu({ ...nu, password: e.target.value })} />
+                  <select className="input" aria-label="Initial role" value={nu.role} onChange={(e) => setNu({ ...nu, role: e.target.value })}>
+                    {ROLES.map((r) => <option key={r} value={r}>{label(r)}</option>)}
+                  </select>
+                  <button type="submit" className="btn-primary !py-1.5 text-xs">Create user</button>
+                </form>
                 {msg && <p className="text-xs text-cyan-300">{msg}</p>}
                 {list.map((u) => (
                   <div key={u.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-800 p-2.5 text-xs">
@@ -110,7 +146,20 @@ export const SettingsView: React.FC<{
                         {label(r)}
                       </button>
                     ))}
-                    {u.id === user.id && <span className="text-[11px] text-slate-500">(you cannot change your own roles)</span>}
+                    {u.id === user.id ? (
+                      <span className="text-[11px] text-slate-500">(you cannot change your own roles)</span>
+                    ) : (
+                      <span className="ml-auto flex gap-2 text-[11px]">
+                        <button type="button" className="text-amber-300 hover:underline"
+                          onClick={() => call(() => apiFetch(`/api/v1/admin/users/${u.id}/revoke-sessions`, { method: "POST" }), "Sessions revoked.")}>
+                          Sign out everywhere
+                        </button>
+                        <button type="button" className="text-rose-300 hover:underline"
+                          onClick={() => call(() => apiFetch(`/api/v1/admin/users/${u.id}/active`, { method: "POST", body: JSON.stringify({ active: false }) }), "Account deactivated.")}>
+                          Deactivate
+                        </button>
+                      </span>
+                    )}
                   </div>
                 ))}
               </div>
@@ -118,6 +167,29 @@ export const SettingsView: React.FC<{
           </Guard>
         )}
       </section>
+
+      {isAdmin && (
+        <section className="card space-y-3 border-rose-500/30 p-5">
+          <h2 className="text-sm font-semibold text-white">Emergency stop</h2>
+          <p className="text-xs text-slate-400">
+            Engaging the global kill switch stops all execution immediately. It survives restarts and is
+            released only by an operator with the service stopped (see docs/incident-response.md).
+          </p>
+          {policy?.kill_switch ? (
+            <Pill tone="bad">kill switch engaged</Pill>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              <input className="input flex-1" placeholder="Reason (required)" aria-label="Kill switch reason"
+                value={killReason} onChange={(e) => setKillReason(e.target.value)} />
+              <button type="button" className="rounded-lg bg-rose-500 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
+                disabled={killReason.trim().length < 5}
+                onClick={() => call(() => apiFetch("/api/v1/admin/kill-switch", { method: "POST", body: JSON.stringify({ reason: killReason }) }), "Kill switch engaged.")}>
+                Engage kill switch
+              </button>
+            </div>
+          )}
+        </section>
+      )}
 
       {project ? (
         <ModelSettingsView project={project} onChanged={onProjectChanged} />

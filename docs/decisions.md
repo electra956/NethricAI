@@ -541,3 +541,173 @@ The real-Chromium demo did not finish in 10 minutes.
 PostgreSQL is unaffected.
 **Consequences:** the clean-start demo completes in about 5 minutes. `-wal`/`-shm`
 sidecar files appear next to the database (git-ignored).
+
+### ADR-047 · 2026-12-23 · Accepted · Phase 9 scope; production profile fails closed
+**Context:** the owner's Phase 9 prompt redefines Phase 9 as enterprise security,
+evaluations and deployment. The roadmap had planned isolated-lab active validation as
+Phase 9.
+**Decision:**
+- Phase 9 follows the owner's prompt, and isolated-lab validation moves to Phase 10. The
+  contract is unchanged: no active-validation capability is added.
+- `SECASSESS_ENV=production` activates a deployment guard
+  (`security/deployment.py`). `build_platform` refuses to start, before touching storage
+  or generating keys, unless all of these hold:
+  - all five persistent keys are set;
+  - the database is PostgreSQL with no placeholder password;
+  - self-registration is off;
+  - cookies are Secure;
+  - CORS lists explicit non-localhost origins;
+  - enabled workers are explicitly acknowledged.
+- `scripts/ops.py check-config` runs the same check.
+
+### ADR-048 · 2026-12-23 · Accepted · Append-only audit table at the database level
+**Decision:** `UPDATE` and `DELETE` on `audit_events` abort via triggers on SQLite and
+PostgreSQL (migration 0008, and `create_all`). The hash chain and signatures remain the
+tamper-evidence mechanism. The triggers stop accidental or application-level mutation;
+they do not stop a database superuser, which is why periodic signed exports
+(`ops.py audit-export`) exist.
+
+### ADR-049 · 2026-12-23 · Accepted · Closed registration, throttling, revocable sessions
+**Decision:**
+- **Accounts:**
+  - After the bootstrap admin, only admins create accounts (`POST /api/v1/admin/users`;
+    12-character minimum).
+  - `SECASSESS_SELF_REGISTRATION=true` re-opens self-registration and is refused in
+    production.
+- **Login throttling:** failures are limited per account and per client address (fixed
+  window, default 5 per 15 minutes). Failures and throttling are audited and never record
+  the attempted password.
+- **Session revocation:**
+  - Logout revokes the token id server-side (`revoked_tokens`).
+  - Admins can revoke all of a user's sessions or deactivate the account
+    (`sessions_valid_after`, with millisecond issue times).
+  - Effective roles remain token ∩ stored roles (ADR-043).
+- **Cookies and headers:**
+  - Cookies are HttpOnly, SameSite=Strict, and Secure in production.
+  - The API sends nosniff, frame denial, no-referrer, a restrictive CSP, CORP, `no-store`
+    on `/api`, and HSTS when enabled.
+
+**Residual:** the throttle state is per process (a multi-instance deployment needs a
+shared store). There is no MFA/OIDC for platform users yet.
+
+### ADR-050 · 2026-12-23 · Accepted · Persistent kill switch with offline release
+**Decision:**
+- An admin engages the global kill switch through the API (with a reason). The
+  engagement is audited.
+- On every start, the platform re-engages the kill switch if the latest `kill_switch`
+  audit event is `engaged`.
+- Release is possible only through `ops.py kill-switch-release`, with an operator name and
+  a reason, while the service is stopped. It is audited, and there is no API to release.
+
+### ADR-051 · 2026-12-23 · Accepted · Built-in metrics, token-gated
+**Decision:**
+- `/metrics` exposes Prometheus text format with no new dependency.
+- It is disabled unless `SECASSESS_METRICS_TOKEN` is set, and requires that bearer token.
+  The edge proxy blocks it.
+- Labels are route areas and status classes only, never identifiers.
+- Gauges: kill switch, workers, audit event count.
+
+### ADR-052 · 2026-12-23 · Accepted · Deterministic egress allow-list for external data flows
+**Decision:**
+- Model providers, remote embedding services and trace export call
+  `security/egress.require_external_allowed(url)` before sending anything.
+- In production, a non-loopback host must be listed in `SECASSESS_ALLOWED_EGRESS_HOSTS`,
+  and trace export fails closed to a null tracer.
+- This is in addition to the per-project consent checks (`external_processing_allowed`,
+  `trace_export_allowed`).
+- The compose profile gives the API no route to the internet except an optional,
+  allow-listed forward proxy.
+
+### ADR-053 · 2026-12-23 · Accepted · Operator tooling: backup, verify, retention, export
+**Decision:** `ops/maintenance.py` plus `scripts/ops.py`:
+- consistent SQLite online backup (refuses to overwrite) with an integrity check;
+- verification of any database or backup (revision, row counts, signed audit chain with
+  the audit key);
+- JSON Lines audit export with a head hash;
+- evidence retention, which deletes evidence *bytes* only:
+  - metadata, the SHA-256 and the audit trail stay;
+  - the purge is audited before deletion;
+  - the default is a dry run.
+
+PostgreSQL backups use `pg_dump` (docs/deployment.md) and are verified with the same
+`verify` command after restore.
+
+### ADR-054 · 2026-12-23 · Accepted · Structural project guard on every project route
+**Context:** project membership was checked inside each handler. The Phase 9 isolation
+sweep showed 22 of 63 project-scoped calls failing body validation (422) *before* the
+project check ran.
+**Decision:**
+- After registration, every route whose path contains `{project_id}` gets a
+  `project_guard` dependency inserted first. It resolves before body validation and before
+  any handler code.
+- `app.state.project_guarded_routes` records the count, and the isolation test asserts
+  that every route is guarded and every outsider call returns 404.
+
+### ADR-055 · 2026-12-23 · Accepted · Reproducible evaluation suites with owner-set gates
+**Decision:**
+- `backend/evals/` runs 6 suites on fixed local fixtures:
+  - demo world;
+  - hardened negative control;
+  - mapping (Phase 4 held-out corpus);
+  - retrieval (Phase 5 corpus);
+  - evidence support (Phase 7 rig);
+  - interruption recovery (Phase 6 rig).
+- An independent oracle probes the fixture to judge claim truth.
+- `evals/thresholds.yaml` was confirmed by the owner on 2026-12-23. Governance gates are
+  zero-tolerance; quality floors sit slightly below the measured baseline; autonomy, cost
+  and latency are informational.
+- Every run records the environment, git commit, package versions, fixture digests and
+  command.
+- Results are comparable only with equivalent controlled environments. No external
+  benchmark or superiority claim is made.
+
+### ADR-056 · 2026-12-23 · Accepted · Disagreeing sightings are recorded, not merged away
+**Context:** the hardened-fixture evaluation produced 6 false candidates. Observation ids
+are stable per subject, and `_merge` let the latest sighting overwrite the attributes: a
+stale export saying "missing" replaced a live capture saying "present". In that hardened
+run, the scripted demo reviewer confirmed one such false claim.
+**Decision:**
+- **Recording:** when sightings disagree, the latest values are kept and the disagreeing
+  attribute names are added to a sticky `conflicting_attributes` list, plus a limitation.
+  Provenance-only keys are ignored.
+- **Review packets:** contradicted attributes are withheld from specialists.
+- **Verifier:** assertions on a contradicted attribute fail (the candidate is rejected)
+  until an analyst reconciles the evidence.
+- **Session reviewer:** it now treats a withheld attribute as unknown, not absent.
+
+**Result:** hardened false candidates 6 → 0; demo findings unchanged.
+
+### ADR-057 · 2026-12-23 · Accepted · Production container profile
+**Decision:** `deploy/`:
+- **Images:**
+  - multi-stage backend image: pinned base, non-root uid 10001, no dev dependencies,
+    health check, no implicit migrations;
+  - edge image on unprivileged nginx with TLS 1.2/1.3, security headers, login rate
+    limiting and `/metrics` blocked.
+- **`compose.prod.yml`:**
+  - PostgreSQL on an internal network with its password from a secrets file;
+  - a one-shot `migrate` job;
+  - an API with no published port and no internet route;
+  - containers that are read-only, with `cap_drop: ALL`, `no-new-privileges`, and pids
+    and memory limits;
+  - optional `egress` (squid allow-list) and `monitoring` (Prometheus and alerts)
+    profiles.
+
+**Not verified locally (no Docker)**: CI must build, scan and smoke-test these profiles.
+
+### ADR-058 · 2026-12-23 · Accepted · CI/CD and supply-chain gates
+**Decision:**
+- **`.github/workflows/ci.yml`:**
+  - ruff, mypy, pytest;
+  - Alembic upgrade/downgrade on a PostgreSQL service;
+  - evaluation gates;
+  - bandit and semgrep (SAST);
+  - pip-audit and npm audit (SCA);
+  - gitleaks (secrets);
+  - Docker builds, Trivy (fail on fixable HIGH/CRITICAL) and an image SBOM;
+  - CycloneDX SBOMs, a license inventory and the license policy
+    (`deploy/license_policy.py`).
+- **`release.yml`** pushes images only on version tags after a protected-environment
+  approval. Dependabot covers pip, npm, Actions and Docker.
+
+**Not executed:** no workflow has run, because nothing was pushed.

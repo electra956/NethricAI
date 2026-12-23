@@ -17,15 +17,16 @@ from __future__ import annotations
 import asyncio
 import dataclasses
 import json
-import os
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response, status
+from fastapi.dependencies.utils import get_parameterless_sub_dependant
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.routing import APIRoute
 from pydantic import ValidationError
 
 from secassess import POLICY_VERSION, __version__
@@ -38,6 +39,7 @@ from secassess.api.auth import (
 )
 from secassess.api.knowledge_routes import register_knowledge_routes
 from secassess.api.mapping_routes import register_mapping_routes
+from secassess.api.metrics import Metrics
 from secassess.api.orchestrator_routes import register_orchestrator_routes
 from secassess.api.platform import Platform, build_platform
 from secassess.api.recon_routes import register_recon_routes
@@ -84,6 +86,10 @@ _CATEGORY_TO_CAPABILITIES: dict[str, tuple[str, ...]] = {
     "evidence_review": ("evidence.review",),
     "reporting": ("report.docx",),
 }
+
+
+def _aware(dt: datetime) -> datetime:
+    return dt.replace(tzinfo=UTC) if dt.tzinfo is None else dt
 
 
 def _iso(dt: datetime | None) -> str | None:
@@ -203,13 +209,27 @@ def create_app(core: Core | None = None, platform: Platform | None = None) -> Fa
     active_core = plat.core
     app = FastAPI(title="secassess", version=__version__)
 
-    origins = [
-        o.strip()
-        for o in os.environ.get(
-            "SECASSESS_CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000"
-        ).split(",")
-        if o.strip()
-    ]
+    settings = plat.deployment
+    origins = list(settings.cors_origins)
+    metrics = Metrics()
+    app.state.metrics = metrics
+
+    @app.middleware("http")
+    async def _security_headers(request: Request, call_next: Any) -> Any:
+        response = await call_next(request)
+        metrics.observe_request(request.url.path, response.status_code)
+        h = response.headers
+        h.setdefault("X-Content-Type-Options", "nosniff")
+        h.setdefault("X-Frame-Options", "DENY")
+        h.setdefault("Referrer-Policy", "no-referrer")
+        h.setdefault("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
+        h.setdefault("Cross-Origin-Resource-Policy", "same-origin")
+        if request.url.path.startswith("/api/"):
+            h.setdefault("Cache-Control", "no-store")
+        if settings.hsts:
+            h.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+        return response
+
     app.add_middleware(
         CORSMiddleware,
         allow_origins=origins,
@@ -273,6 +293,13 @@ def create_app(core: Core | None = None, platform: Platform | None = None) -> Fa
         if user is None or not user.is_active:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED, detail="User account unavailable"
+            )
+        if plat.users.is_token_revoked(claims.jti) or (
+            user.sessions_valid_after is not None
+            and claims.iat < int(_aware(user.sessions_valid_after).timestamp() * 1000)
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired session"
             )
         # Role revocation takes effect immediately: a token never carries more roles than
         # the user currently holds. New grants still need a fresh sign-in (ADR-043).
@@ -356,13 +383,21 @@ def create_app(core: Core | None = None, platform: Platform | None = None) -> Fa
     # ------------------------------------------------------------------ auth
     @app.get("/api/v1/auth/status")
     def auth_status() -> dict[str, Any]:
-        return {"has_users": plat.users.count() > 0, "registration_mode": "bootstrap_first_admin"}
+        has_users = plat.users.count() > 0
+        mode = ("bootstrap_first_admin" if not has_users
+                else "open" if settings.self_registration else "closed")
+        return {"has_users": has_users, "registration_mode": mode,
+                "registration_open": mode != "closed"}
 
     @app.post("/api/v1/auth/register", response_model=AuthResponse, status_code=201)
     def register(req: RegisterRequest, response: Response) -> AuthResponse:
+        is_first = plat.users.count() == 0
+        if not is_first and not settings.self_registration:
+            # Closed registration (ADR-049): after the bootstrap admin, accounts are
+            # created by an administrator (POST /api/v1/admin/users).
+            raise HTTPException(status_code=403, detail="Self-registration is disabled")
         if plat.users.get_by_email(req.email) is not None:
             raise HTTPException(status_code=409, detail="An account with this email already exists")
-        is_first = plat.users.count() == 0
         roles = (
             (
                 Role.ADMIN,
@@ -394,19 +429,36 @@ def create_app(core: Core | None = None, platform: Platform | None = None) -> Fa
             roles=frozenset(roles),
         )
         response.set_cookie(
-            SESSION_COOKIE_NAME, token, httponly=True, samesite="lax", secure=False, max_age=43200
+            SESSION_COOKIE_NAME, token, httponly=True, samesite="strict",
+            secure=settings.cookie_secure, max_age=settings.session_hours * 3600,
         )
         return AuthResponse(access_token=token, user=_user_response(user))
 
     @app.post("/api/v1/auth/login", response_model=AuthResponse)
-    def login(req: LoginRequest, response: Response) -> AuthResponse:
+    def login(req: LoginRequest, request: Request, response: Response) -> AuthResponse:
+        acct = "acct:" + req.email.strip().lower()
+        client = "ip:" + (request.client.host if request.client else "unknown")
+        if plat.login_throttle.blocked(acct, client):
+            plat.audit_log.append(
+                actor=Principal(id="anonymous", kind=PrincipalKind.HUMAN, roles=frozenset()),
+                action=AuditAction.AUTH_EVENT, outcome="login_throttled",
+                details={"email": req.email},
+            )
+            raise HTTPException(status_code=429, detail="Too many failed sign-in attempts")
         user = plat.users.get_by_email(req.email)
         if (
             user is None
             or not user.is_active
             or not verify_password(req.password, user.password_hash)
         ):
+            plat.login_throttle.failure(acct, client)
+            plat.audit_log.append(
+                actor=Principal(id="anonymous", kind=PrincipalKind.HUMAN, roles=frozenset()),
+                action=AuditAction.AUTH_EVENT, outcome="login_failed",
+                details={"email": req.email},
+            )
             raise HTTPException(status_code=401, detail="Invalid email or password")
+        plat.login_throttle.success(acct)
         roles = frozenset(Role(r) for r in user.roles)
         plat.audit_log.append(
             actor=Principal(id=user.id, kind=PrincipalKind.HUMAN, roles=roles),
@@ -419,12 +471,18 @@ def create_app(core: Core | None = None, platform: Platform | None = None) -> Fa
             user_id=user.id, email=user.email, display_name=user.display_name, roles=roles
         )
         response.set_cookie(
-            SESSION_COOKIE_NAME, token, httponly=True, samesite="lax", secure=False, max_age=43200
+            SESSION_COOKIE_NAME, token, httponly=True, samesite="strict",
+            secure=settings.cookie_secure, max_age=settings.session_hours * 3600,
         )
         return AuthResponse(access_token=token, user=_user_response(user))
 
     @app.post("/api/v1/auth/logout")
-    def logout(response: Response) -> dict[str, str]:
+    def logout(request: Request, response: Response) -> dict[str, str]:
+        token = request.headers.get("Authorization", "")[7:].strip() or request.cookies.get(
+            SESSION_COOKIE_NAME, "")
+        claims = plat.auth_tokens.verify(token) if token else None
+        if claims is not None and claims.jti:
+            plat.users.revoke_token(claims.jti, claims.user_id, claims.exp)  # server-side
         response.delete_cookie(SESSION_COOKIE_NAME)
         return {"status": "logged_out"}
 
@@ -1198,6 +1256,21 @@ def create_app(core: Core | None = None, platform: Platform | None = None) -> Fa
     # Phase 8: reports, role administration and engagement overview.
     register_report_routes(app, plat, current_user, require_project)
     register_admin_routes(app, plat, current_user, require_project)
+
+    # Phase 9 (ADR-054): the project boundary is a structural guard, not a per-handler
+    # convention. Every route under /projects/{project_id} first resolves this dependency,
+    # before body validation and before any handler code, so an outsider gets 404 for
+    # every project-scoped route regardless of payload or handler implementation.
+    def project_guard(project_id: str, user: SessionClaims = Depends(current_user)) -> None:  # noqa: B008
+        require_project(project_id, user)
+
+    guarded = 0
+    for route in app.routes:
+        if isinstance(route, APIRoute) and "{project_id}" in route.path:
+            route.dependant.dependencies.insert(0, get_parameterless_sub_dependant(
+                depends=Depends(project_guard), path=route.path_format))
+            guarded += 1
+    app.state.project_guarded_routes = guarded
 
     return app
 

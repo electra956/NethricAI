@@ -319,3 +319,33 @@ every state change: audit-chain append first (fail closed on outage)
   and Settings. The existing Mapping, Knowledge Hub and Registries views are reused under
   the new navigation.
 - **Storage:** file-backed SQLite uses the WAL journal with `synchronous=FULL` (ADR-046).
+
+## 12. Phase 9 additions: hardening, evaluations and deployment
+
+- **`security/deployment.py`:** the `DeploymentSettings` profile and the production guard,
+  which `build_platform` enforces before touching storage (ADR-047).
+- **`security/egress.py`:** the allow-list check called by model adapters, remote
+  embeddings and trace export (ADR-052).
+- **`api/app.py`:**
+  - settings-driven CORS and cookies;
+  - a security-header and metrics middleware;
+  - closed registration;
+  - login throttling (`api/auth.py: LoginThrottle`);
+  - revocation checks in `current_user`;
+  - the structural `project_guard` prepended to every `{project_id}` route (ADR-054).
+- **`api/admin_routes.py`:** create, deactivate and revoke-sessions for users; the kill
+  switch; token-gated `/metrics` (`api/metrics.py`).
+- **`storage`:**
+  - `revoked_tokens` and `users.sessions_valid_after` (migration 0008);
+  - append-only triggers on `audit_events` (ADR-048);
+  - `DatabaseAuditLog.count()` and `latest()`;
+  - kill-switch re-engagement at start-up (ADR-050).
+- **`recon/recorder.py`, `review/waves.py`, `review/findings.py`:** disagreeing sightings
+  are recorded, withheld from specialists and refused by the verifier (ADR-056).
+- **`ops/maintenance.py` + `scripts/ops.py`:** backup, verify, audit export, retention,
+  config check, kill-switch release (ADR-053).
+- **`backend/evals/`:** oracle, 6 suites, owner-confirmed thresholds, result records
+  (ADR-055).
+- **`deploy/`:** hardened images, `compose.prod.yml`, TLS edge, egress proxy, Prometheus
+  alerts, license inventory and policy (ADR-057).
+- **`.github/`:** CI, release and Dependabot (ADR-058).

@@ -21,6 +21,8 @@ from secassess.models.types import ModelError, ModelErrorKind, ModelInvocation, 
 from secassess.security.prompt_boundary import PromptEnvelope
 from secassess.storage.orm import EncryptedSecretRow
 
+from .auth_support import register_user
+
 
 def _make_app(tmp_path: Path, *, db_name: str = "test.db", master_key: str | None = None):
     if master_key:
@@ -34,13 +36,7 @@ def _make_app(tmp_path: Path, *, db_name: str = "test.db", master_key: str | Non
 
 
 def _register(client: TestClient, email: str, name: str, password: str = "StrongPass123!"):
-    r = client.post(
-        "/api/v1/auth/register",
-        json={"email": email, "display_name": name, "password": password},
-    )
-    assert r.status_code == 201, r.text
-    data = r.json()
-    return data["user"], {"Authorization": f"Bearer {data['access_token']}"}
+    return register_user(client, email, name, password)
 
 
 def test_auth_bootstrap_and_cross_project_isolation(tmp_path: Path) -> None:
