@@ -33,6 +33,8 @@ from secassess.policy.service import PolicyConfig
 from secassess.recon.agent import ReconAgent
 from secassess.recon.recorder import ObservationRecorder
 from secassess.registries.service import RegistryService
+from secassess.review.findings import FindingService
+from secassess.review.waves import PacketBuilder, ReviewWaveRunner
 from secassess.security.keys import SigningKey
 from secassess.storage.audit_sink import DatabaseAuditLog
 from secassess.storage.db import Database, create_database
@@ -142,6 +144,8 @@ class Platform:
     memory: MemoryService
     skills: SkillProposalService
     orchestrator: Orchestrator
+    findings: FindingService
+    review_waves: ReviewWaveRunner
     browser_driver_factory: Callable[[], BrowserDriver] | None = None
     workspace_config: WorkspaceConfig | None = None
     _workspace: BrowserWorkspace | None = None
@@ -280,6 +284,16 @@ def build_platform(
     # Hydrate latest engagements into in-memory PolicyService registry on startup.
     _hydrate_engagements(core, engagements)
 
+    prompt_builder = PromptBuilder(registries=registries, hub=knowledge)
+    findings = FindingService(db=db, audit=audit_log, evidence=core.evidence,
+                              observations=observations, mapping=mapping,
+                              engagements=core.engagements)
+    review_waves = ReviewWaveRunner(
+        core=core, findings=findings, audit=audit_log,
+        packets=PacketBuilder(mapping=mapping, observations=observations,
+                              evidence=core.evidence, grounding=grounding,
+                              prompts=prompt_builder))
+
     return Platform(
         db=db,
         core=core,
@@ -307,10 +321,12 @@ def build_platform(
         skills=SkillProposalService(hub=knowledge, registries=registries, audit=audit_log),
         orchestrator=Orchestrator(
             db=db, core=core, recon=recon, mapping=mapping, coverage=coverage, hub=knowledge,
-            grounding=grounding, prompts=PromptBuilder(registries=registries, hub=knowledge),
+            grounding=grounding, prompts=prompt_builder,
             checkpoint_path=checkpoint_path or _checkpoint_path(db),
             audit=audit_log, tracer_factory=tracer_factory_from_env(_trace_allowed),
         ),
+        findings=findings,
+        review_waves=review_waves,
         browser_driver_factory=browser_driver_factory or _driver_factory_from_env(),
         workspace_config=workspace_config,
     )

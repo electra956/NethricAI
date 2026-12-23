@@ -1,106 +1,87 @@
 # Phase handoff
 
-## Current phase: 6 (Agentic Orchestrator, Skills & Dynamic Planning): **checkpoint passed**
-Date: 2026-12-23. **Stop at the Phase 6 checkpoint. Do not start Phase 7 without owner approval.**
+## Current phase: 7 (Specialist Reviews, Evidence Verification & Audit): **checkpoint passed**
+Date: 2026-12-23. **Stop at the Phase 7 checkpoint. Do not start Phase 8 without owner approval.**
 
 ### Verification (real output)
 | Command | Result |
 |---|---|
-| `backend\.venv\Scripts\python.exe -m pytest -o addopts="" -q -p no:warnings` | **266 passed** (249 Phase 1–5 + 17 Phase 6) |
-| `backend\.venv\Scripts\python.exe -m mypy --config-file backend\pyproject.toml backend\src` | `Success: no issues found in 106 source files` |
+| `backend\.venv\Scripts\python.exe -m pytest -o addopts="" -q -p no:warnings` | **282 passed** (266 Phase 1–6 + 16 Phase 7) |
+| `backend\.venv\Scripts\python.exe -m mypy --config-file backend\pyproject.toml backend\src` | `Success: no issues found in 113 source files` |
 | `uv run --no-sync ruff check src tests scripts` (in `backend/`) | `All checks passed!` |
-| Alembic `0005_phase6_orchestrator` (SQLite) | upgrade and downgrade OK |
-| `python backend/scripts/phase6_demo.py` | approval interrupt → simulated restart → resume → 2 iterations, 3 evidence-linked adaptations, PARTIAL (one rejected follow-up) |
+| Alembic `0006_phase7_findings` (SQLite) | upgrade and downgrade OK |
 
-Criteria F1–F14 and the demo transcript are in `docs/acceptance/phase-6.md`.
+Criteria G1–G15 and a real wave summary are in `docs/acceptance/phase-7.md`.
 
-### Delivered in Phase 6
-- **LangGraph orchestrator** (`secassess/orchestrator/engine.py`; `langgraph` 1.3.6):
-  - **State:** typed, JSON-only `RunState`; tasks with ids, content keys, dependencies,
-    attempts and results.
-  - **Checkpoints:** durable SQLite checkpoints per run, with a run index and a human
-    decision inbox (migration 0005).
-  - **Workflow:** validate_scope → plan → dynamic selection over the dependency DAG
-    (inventory → normalize → map_features → retrieve_knowledge → recommend_tests →
-    policy_review → await_approvals) → evaluate_observations → identify_gaps →
-    replan | finalize.
-  - **Guards:** every node re-checks the kill switch, cancellation, the immutable
-    `AuthorizationRef` (engagement id/version/pinned digest), the engagement window and the
-    run step budget.
-  - **Approvals and recovery:** human approvals at a LangGraph `interrupt`; resume after a
-    restart or a crash without repeating completed tasks; cancellation while paused or
-    running.
-  - **Outcomes:** completed, partial, blocked, inconclusive or cancelled (awaiting_approval
-    while paused); finite retries for transient failures only.
-- **Authority model:**
-  - Inventory runs only from analyst-supplied sources, through the Recon Agent (policy +
-    gate).
-  - Follow-ups are `ActionRequest`s decided by the policy service; ALLOW means approved
-    *for the analyst* to execute.
-  - The orchestrator cannot enable, register, approve or change status (statically
-    tested).
-- **Planning:** a deterministic planner plus an optional model planner whose output only
-  passes through `PlanValidator` (closed kinds, run sources only, in-scope targets only,
-  allowed capability only, allow-listed fields). Duplicate proposals are deduplicated by
-  content key.
-- **PromptBuilder:**
-  - **System part:** reviewed `global_system` + `orchestrator_system@1.0.0` (new, seeded
-    and reviewed) + the latest *reviewed*, digest-verified skills per task. Drafts are
-    excluded.
-  - **Untrusted part:** bounded RAG from assigned collections and redacted, bounded task
-    state, both fenced.
-  - **Manifests:** prompt/skill versions and digests and chunk ids, recorded in run state
-    and audit.
-- **Evidence-driven adaptation:**
-  - New observations arriving mid-run trigger a replan.
-  - Rate limits or blocks suppress follow-ups to that host.
-  - An observed authentication surface re-ranks objectives.
-  - An application session expiry adds an analyst re-authentication gap.
-  - Every adaptation lists its evidence ids.
-- **Tracing:** LangChain auto-tracing is force-disabled. `RedactedLangSmithTracer` (optional
-  `tracing` extra) runs only when `SECASSESS_TRACE_EXPORT=langsmith` *and* the engagement
-  allows trace export.
-- **API** `api/orchestrator_routes.py` (start, list, view, approve, reject, resume, cancel);
-  **demo** `backend/scripts/phase6_demo.py`; fixture exports in
-  `secassess/labs/demo_fixture_exports.py`.
+### Delivered in Phase 7
+- **11 typed specialist agents** (`secassess/review/specialists.py`): authentication,
+  authorization, session, API, client-side input, server-side input, file handling,
+  configuration, privacy, business logic, AI application.
+  - **Behaviour:** deterministic and tool-less. They see only a `ReviewPacket`.
+  - **Output:** candidates with machine-checkable assertions, uncertainty, missing
+    evidence and observed impact. Where only active testing could decide, they report
+    missing evidence; `needs_lab_validation` is a flag only.
+- **Bounded parallel review waves** (`review/waves.py`):
+  - A wave is one approved `evidence.review` action (policy + gate; the capability is
+    admin-enabled).
+  - Dependency levels; thread pool ≤ `max_parallel`; a shared deadline, task and candidate
+    budget; per-task timeouts with late results discarded; cancellation and kill switch.
+  - Results are validated with `extra="forbid"`, so tool calls or actions are rejected.
+- **Verifier** (`review/findings.py`, `svc.verifier`):
+  - **Checks:** provenance, byte integrity, scope binding, assertions (false-positive
+    guard), sufficiency, objective, support, record integrity.
+  - **Support** means claimed impact is ⊆ observed impact, there is no escalation
+    language, and severity is within the evidence ceiling.
+- **Impact analysis** (`review/impact.py`): roles observed accessing a feature, data
+  categories from form schemas, workflows. Reachability counts only when observed.
+- **Lifecycle:**
+  - Submission merges duplicates by fingerprint (closed findings are never reopened), then
+    verification runs.
+  - An independent auditor (human reviewer or `agent.audit*`, never the originating
+    agent) records append-only, audit-anchored decisions.
+  - A different human reviewer gives a severity justification within the evidence
+    ceiling; a fresh re-verification runs; the result is a Phase 1 `Finding` (CONFIRMED or
+    REJECTED).
+  - Every state change is audited first, so an audit outage refuses the change.
+- **API** `api/review_routes.py`: run wave, list/get findings, audit, review (503 when the
+  audit log is unavailable). The admin enable endpoint now supports `evidence.review`.
+- **Persistence:** migration `0006` (candidate findings, verification reports, audit
+  decisions, findings).
 
 ### Changes to earlier-phase code
-- `registries/service.py`: seeds `orchestrator_system@1.0.0` and the `orchestrator_agent`
-  definition.
-- `api/platform.py`: orchestrator wired in; the checkpoint path is derived from the SQLite
-  DB path (or `SECASSESS_CHECKPOINT_PATH`).
-- `tests/test_api_and_boundaries.py`: new static check that the orchestrator cannot grant
-  itself authority.
-- Dependencies: `langgraph`, `langgraph-checkpoint-sqlite` (runtime); `langsmith` is a
-  transitive dependency of `langchain-core` and is also listed under the `tracing` extra.
+- `api/recon_routes.py`: the admin enablement endpoint installs the review-wave handler
+  for `evidence.review`.
+- `api/platform.py`: findings service and wave runner wired in.
+- `tests/test_api_and_boundaries.py`: new static check that specialists import nothing
+  that could act (execution, policy, drivers, models, storage, network, subprocess).
 
 ### Shipped safety state (unchanged)
-- Workers are disabled by default; active validation is off; capabilities start disabled.
-- External processing and trace export are off by default.
-- The orchestrator generates no network traffic: it imports analyst-supplied exports and
-  asks the policy service; the analyst executes approved follow-ups.
+- Workers disabled by default; active validation off and absent; capabilities start
+  disabled (`evidence.review` included).
+- No component executes validation, sends traffic, or confirms a finding without the
+  independent audit + human review sequence.
 
 ### Open items / blockers
-1. **Checkpoint store is SQLite.** It is fine for a single process. Multi-worker or
-   PostgreSQL deployments need `langgraph-checkpoint-postgres` (not added). Docker and
-   PostgreSQL are still not installed here.
-2. **Runs execute synchronously** inside API requests until they finish or pause. A
-   background worker or queue is needed before long engagements.
-3. **The model planner is optional and unexercised with a real model.** It is tested with
-   fake models, including adversarial output. Wiring it to `ModelGateway` with a configured
-   project model is a small adapter, not yet exposed in the API.
-4. **No UI for orchestrator runs** (approve/reject/resume/cancel via the API or the demo).
-5. **Feature auth requirements depend on browser captures.** Pure imports leave them
-   unknown, so some rationales are thin.
-6. **Carried over:**
-   - egress proxy and `mapping.http_fetch` handler;
-   - live PostgreSQL/pgvector/Neo4j/OCR;
-   - the uv trampoline notice;
-   - missing original source documents (ADR-001);
-   - the Starlette `httpx2` deprecation warning.
+1. **Specialists are rule-based.** They cover what passive lab evidence can support. A
+   model-backed specialist can plug into `SpecialistAgent` (its output is validated
+   identically) but is not wired to `ModelGateway` yet.
+2. **Sufficiency rules are explicit for 7 objectives** (`SUFFICIENT_KINDS`). Other
+   objectives accept any cited observation kind, so extending the table is needed as
+   specialists grow.
+3. **Specialist knowledge depends on assignment.** Specialists retrieve knowledge only
+   from collections assigned to `agent.review.<domain>`, and none are assigned by
+   default.
+4. **Users cannot be granted the reviewer role via the API.** The bootstrap admin holds
+   all roles; per-project role management for reviewers/auditors is needed for real
+   separation of duties in the UI and API.
+5. **Execution model:** waves run synchronously in the request; threads that time out are
+   abandoned, not killed. Agents must honour `should_stop`.
+6. **No UI** for review waves, audit or review.
+7. **Carried over:** live PostgreSQL/pgvector/Neo4j/OCR/Docker; egress proxy;
+   `mapping.http_fetch`; PostgreSQL LangGraph checkpointer; uv trampoline notice; missing
+   original source documents (ADR-001); Starlette `httpx2` deprecation warning.
 
-### Next phase (7), once approved
-Review and reporting (per `docs/roadmap.md`): a finding review workflow (including
-revalidated historical findings from memory), reviewer independence, and python-docx
-reports with limitations and integrity notes. Consider an orchestrator UI and a
-background-worker execution model alongside it.
+### Next phase (8), once approved
+Reporting (per `docs/roadmap.md`): python-docx reports containing only confirmed
+`Finding`s, with severity justification, limitations, evidence references and integrity
+notes; golden tests; no secrets in exports.

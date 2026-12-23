@@ -39,6 +39,7 @@ from secassess.api.mapping_routes import register_mapping_routes
 from secassess.api.orchestrator_routes import register_orchestrator_routes
 from secassess.api.platform import Platform, build_platform
 from secassess.api.recon_routes import register_recon_routes
+from secassess.api.review_routes import register_review_routes
 from secassess.api.schemas import (
     AddProjectMemberRequest,
     AuthResponse,
@@ -1184,6 +1185,8 @@ def create_app(core: Core | None = None, platform: Platform | None = None) -> Fa
     register_knowledge_routes(app, plat, current_user, require_project)
     # Phase 6: LangGraph orchestrator.
     register_orchestrator_routes(app, plat, current_user, require_project)
+    # Phase 7: specialist review waves, verification, independent audit and review.
+    register_review_routes(app, plat, current_user, require_project)
 
     return app
 

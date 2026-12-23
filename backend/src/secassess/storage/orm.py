@@ -471,3 +471,65 @@ class OrchestratorInboxRow(Base):
     actor_id: Mapped[str] = mapped_column(String(128), nullable=False)
     payload_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+# ------------------------------------------------------------ Phase 7: reviews & findings
+class CandidateFindingRow(Base):
+    __tablename__ = "candidate_findings"
+
+    id: Mapped[str] = mapped_column(String(128), primary_key=True)
+    project_id: Mapped[str] = mapped_column(
+        String(128), ForeignKey("projects.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    engagement_id: Mapped[str] = mapped_column(String(128), index=True, nullable=False)
+    fingerprint: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    state: Mapped[str] = mapped_column(String(32), index=True, nullable=False)
+    record_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    digest: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class VerificationReportRow(Base):
+    __tablename__ = "verification_reports"
+
+    id: Mapped[str] = mapped_column(String(128), primary_key=True)
+    candidate_id: Mapped[str] = mapped_column(
+        String(128), ForeignKey("candidate_findings.id", ondelete="CASCADE"), index=True,
+        nullable=False,
+    )
+    project_id: Mapped[str] = mapped_column(String(128), index=True, nullable=False)
+    record_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class AuditDecisionRow(Base):
+    """Append-only independent audit decisions (no update path exists)."""
+
+    __tablename__ = "finding_audit_decisions"
+
+    id: Mapped[str] = mapped_column(String(128), primary_key=True)
+    candidate_id: Mapped[str] = mapped_column(
+        String(128), ForeignKey("candidate_findings.id", ondelete="CASCADE"), index=True,
+        nullable=False,
+    )
+    project_id: Mapped[str] = mapped_column(String(128), index=True, nullable=False)
+    record_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    digest: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class ConfirmedFindingRow(Base):
+    """Phase 1 Finding records (CONFIRMED or REJECTED) after independent human review."""
+
+    __tablename__ = "findings"
+
+    id: Mapped[str] = mapped_column(String(128), primary_key=True)
+    candidate_id: Mapped[str] = mapped_column(
+        String(128), ForeignKey("candidate_findings.id", ondelete="CASCADE"), index=True,
+        nullable=False,
+    )
+    project_id: Mapped[str] = mapped_column(String(128), index=True, nullable=False)
+    engagement_id: Mapped[str] = mapped_column(String(128), index=True, nullable=False)
+    record_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

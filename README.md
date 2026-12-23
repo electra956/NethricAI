@@ -9,6 +9,6 @@ cancellable.
 - Status: [PHASE_HANDOFF.md](PHASE_HANDOFF.md)
 - Docs: [docs/](docs/)
 
-Current status: Phase 6 (LangGraph orchestrator with dynamic, policy-bounded planning) is complete; see
+Current status: Phase 7 (specialist reviews, evidence verification and independent audit) is complete; see
 [PHASE_HANDOFF.md](PHASE_HANDOFF.md). Workers are disabled by default, every capability
 starts disabled, and no active-validation capability exists.

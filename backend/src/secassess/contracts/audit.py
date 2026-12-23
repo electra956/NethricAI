@@ -61,6 +61,13 @@ class AuditAction(StrEnum):
     ORCHESTRATOR_TASK = "orchestrator.task"
     ORCHESTRATOR_PLAN = "orchestrator.plan"
     PROMPT_BUILT = "prompt.built"
+    # Phase 7: specialist reviews and findings.
+    REVIEW_WAVE = "review.wave"
+    REVIEW_TASK = "review.task"
+    FINDING_CANDIDATE = "finding.candidate"
+    FINDING_VERIFIED = "finding.verified"
+    FINDING_AUDIT = "finding.audit"
+    FINDING_REVIEW = "finding.review"
 
 
 class AuditEvent(FrozenModel):

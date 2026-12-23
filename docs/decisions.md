@@ -391,3 +391,71 @@ While paused at the approval interrupt it is `awaiting_approval`.
 
 Transient task failures retry up to `max_attempts`; policy denials and human rejections
 are never retried. Iterations, steps and follow-ups are bounded by `RunBudget`.
+
+### ADR-037 · 2026-12-23 · Accepted · Phase 7: specialist reviews and evidence verification
+**Decision:** Per the owner's Phase 7 prompt, Phase 7 delivers 11 typed specialist review
+agents (authentication, authorization, session, API, client-side input, server-side input,
+file handling, configuration, privacy, business logic, AI application), bounded parallel
+review waves, a deterministic verifier, independent audit and human review leading to
+Phase 1 `Finding` confirmation. Reporting (python-docx) moves to Phase 8 and isolated-lab
+validation to Phase 9.
+
+### ADR-038 · 2026-12-23 · Accepted · Specialists are deterministic and tool-less
+**Decision:** Specialists receive a `ReviewPacket` containing:
+- in-scope observations whose evidence bytes verify;
+- feature ids;
+- catalog expected behaviour;
+- reviewed skill references;
+- cited knowledge from collections assigned to their agent id;
+- observed impact.
+
+They return a `RawResult` (`extra="forbid"`, so tool calls or actions are rejected as
+`invalid`). Every candidate carries machine-checkable `Assertion`s over the cited
+observations, plus uncertainty and missing evidence. Where only active testing could
+decide (server-side input, business logic), agents report missing evidence and never
+guess. `needs_lab_validation` is a flag only: nothing is executed, and no
+active-validation capability exists (ADR-007).
+
+### ADR-039 · 2026-12-23 · Accepted · Review waves are an approved action with shared budgets
+**Decision:** A wave is one `evidence.review` ActionRequest from a human analyst. It is
+decided by policy, executed by the gate, and the capability is admin-enabled. Inside it:
+- domains run in dependency levels in a thread pool (`max_parallel` ≤ 8);
+- one shared budget covers the deadline, task count and total candidates;
+- per-task timeouts discard late results and signal `should_stop`;
+- cancellation and the kill switch cancel unstarted tasks and discard running results;
+- only validated results are stored, and each is then verified.
+
+There are no exploit chains: agents cannot act or call each other.
+
+### ADR-040 · 2026-12-23 · Accepted · Verification checks and evidence-based impact
+**Decision:** The verifier (`svc.verifier`) runs eight checks:
+
+| Check | What it requires |
+|---|---|
+| provenance | evidence of this engagement, from an engagement-approved capability, with a recorded ALLOW decision |
+| byte_integrity | bytes and anchor match (byte integrity only) |
+| scope_binding | asserted observations belong to the cited evidence and are in scope, or are third-party references from in-scope scripts |
+| assertions | every assertion still holds (false-positive guard) |
+| sufficiency | the cited observation kinds can support the test objective |
+| objective | test cases are mapped to the cited features and fall in the domain's areas |
+| support | claimed roles, data, workflows and reachability are ⊆ what the graph *observed*; no escalation language (takeover, RCE, chained, …); severity ≤ the evidence-supported ceiling |
+| record_integrity | the stored candidate matches its audit-chain anchor |
+
+Impact analysis uses observed facts only.
+
+### ADR-041 · 2026-12-23 · Accepted · Role separation, independent audit and fail-closed audit
+**Decision:**
+- **Collection, verification and audit are separate:**
+  - collection is done by recon/browser principals;
+  - verification is done by `svc.verifier`;
+  - audit is done by a human reviewer or an `agent.audit*` principal, never the
+    originating agent.
+- **Audit decisions** are append-only and anchored in the audit chain; an edited decision
+  is ignored.
+- **Confirmation** needs a *different* human reviewer from the auditor, a severity
+  justification, severity within the evidence ceiling, and a fresh re-verification at that
+  moment. The result is a Phase 1 `Finding` whose contract requires an independent accepted
+  review of its current digest.
+- **Closed findings** are never reopened by duplicate sightings or re-verification.
+- **Audit outage:** every state change is audited *before* it is stored. If the audit log
+  is unavailable, the change is refused (`AuditUnavailableError`, HTTP 503).

@@ -106,6 +106,19 @@
 - LangChain auto-tracing is disabled. Export happens only through the redacted opt-in
   tracer, when both the deployment and the engagement allow it.
 
+### 1.8 Review, verification and audit boundary (Phase 7)
+- Specialist agents see only a `ReviewPacket` (approved, integrity-checked, in-scope
+  evidence; features; expected behaviour; reviewed skills; assigned knowledge; observed
+  impact). They have no tools, and any extra field in their result is rejected.
+- A review wave is an approved `evidence.review` action with shared budgets, timeouts and
+  cancellation. It never executes validation; lab validation is only flagged.
+- The deterministic verifier must pass every check, including assertion truth and support
+  for impact and severity, before an independent auditor (never the originating agent) can
+  accept a candidate. A different human reviewer, with a severity justification, confirms
+  it.
+- Audit decisions and candidates are anchored in the audit chain; edits are detected.
+  When the audit log is unavailable, finding state never changes.
+
 ## 2. Data and secret boundaries
 
 - `SecretRef` is an opaque handle. `InMemorySecretVault.resolve` requires the matching

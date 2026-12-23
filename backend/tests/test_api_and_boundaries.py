@@ -112,3 +112,13 @@ def test_orchestrator_cannot_grant_itself_authority() -> None:
         mods = _imports(p)
         assert not any(m.startswith(("secassess.workers", "secassess.browser", "httpx",
                                      "socket", "subprocess")) for m in mods), p.name
+
+
+def test_specialist_agents_are_tool_less() -> None:
+    # Phase 7: specialists see a ReviewPacket only; they cannot reach the gate, policy,
+    # drivers, model adapters, storage, network or subprocesses.
+    mods = _imports(SRC / "review" / "specialists.py")
+    banned = ("secassess.execution", "secassess.policy", "secassess.browser",
+              "secassess.workers", "secassess.models", "secassess.storage", "secassess.api",
+              "httpx", "socket", "subprocess", "playwright")
+    assert not any(m.startswith(banned) for m in mods), mods

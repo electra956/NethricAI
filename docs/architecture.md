@@ -266,3 +266,29 @@ START → validate_scope → plan → select ─┬─ inventory ─────
                 └──────── replan (≤ max_iterations) ◄──────────┘ → finalize → END
 every node: kill switch · cancellation · AuthorizationRef + window · step budget
 ```
+
+## 10. Phase 7 additions: specialist reviews, verification and audit
+
+```
+backend/src/secassess/
+├── contracts/assessment.py   SpecialistDomain, Assertion, ImpactAssessment, CandidateFinding,
+│                             VerificationReport (8 checks), AuditDecision, states
+├── review/
+│   ├── specialists.py        11 tool-less reviewers; ReviewPacket; RawResult (extra=forbid)
+│   ├── waves.py              PacketBuilder; ReviewWaveRunner (evidence.review via gate;
+│   │                         dependency levels, thread pool, timeouts, budget, cancel)
+│   ├── findings.py           FindingService: submit/merge, verify, audit, review → Finding
+│   └── impact.py             observed-only impact + severity ceiling
+└── api/review_routes.py
+```
+
+```
+evidence (collection) ──► specialist (agent, no tools) ──► candidate ──► verifier (svc)
+   recon/browser            ReviewPacket only               │ 8 checks, all must pass
+                                                             ▼
+            confirmed Finding ◄── human reviewer ◄── independent auditor (≠ originator)
+            (Phase 1 contract)    (≠ auditor; severity    accept_for_review / reject /
+                                   justification; fresh    needs_more_evidence
+                                   re-verification)
+every state change: audit-chain append first (fail closed on outage)
+```
