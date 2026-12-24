@@ -63,7 +63,7 @@ jobs:
       - uses: anchore/sbom-action@v0
         with: {image: "${{ env.REGISTRY }}/nethric-edge:${{ steps.v.outputs.version }}", format: cyclonedx-json, output-file: sbom/nethric-edge.cdx.json, upload-artifact: false}
       - name: Vulnerability gate (fail on fixable HIGH/CRITICAL)
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with: {image-ref: "${{ env.REGISTRY }}/nethric-backend:${{ steps.v.outputs.version }}", severity: "HIGH,CRITICAL", ignore-unfixed: true, exit-code: "1"}
       - name: Checksums
         run: |
