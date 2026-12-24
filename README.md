@@ -688,7 +688,7 @@ catalogued capabilities in `policy/`.
 | Authentication | `POST /api/v1/auth/login` → bearer token or HttpOnly cookie |
 | Authorization | Project membership (structural guard), per-route roles, policy and gate for actions |
 
-Endpoint areas (109 routes): auth, admin, policy and health, projects and members,
+Endpoint areas (114 routes): auth, admin, policy and health, projects and members,
 engagements, recon and evidence, browser workspace, mapping and coverage, test cases,
 knowledge and memory, registries, models, orchestrator, review waves and findings,
 reports, audit and events. The complete list is in [docs/api.md](docs/api.md).

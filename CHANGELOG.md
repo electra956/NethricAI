@@ -3,6 +3,21 @@
 All notable changes. Versions follow semantic versioning while in 0.x: minor versions
 may change behaviour; every schema change ships with a migration and a downgrade.
 
+## [Phase 10.5] - unreleased (on top of 0.10.0rc1)
+### Added
+- Live Workflow visualizer (dashboard → Plan → Live Workflow): React Flow diagram driven by
+  real execution events, with Architecture, Live execution and Execution replay modes,
+  status labels and icons, animated active edges, parallel specialist branches, feedback
+  loops, an agent registry, a detail panel and a chronological feed; SVG and JSON export.
+- Workflow event telemetry (`workflow_events`, migration `0009`): orchestrator node
+  events, review-wave task events and a projection of committed audit events; REST history,
+  state and a Server-Sent Events stream with `Last-Event-ID` resume (ADR-063).
+- Orchestrator **pause** at node boundaries (`POST …/orchestrator/runs/{id}/pause`,
+  human analysts only) and `RunStatus.PAUSED`.
+- Frontend unit tests (Vitest 3.2.4, dev-only).
+### Fixed
+- Import-order lint in `registries/service.py`.
+
 ## [0.10.0rc1] - unreleased (release candidate)
 ### Added
 - `nethric-ai` CLI (doctor, setup, start, stop, restart, status, logs, update, backup,

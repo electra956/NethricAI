@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import threading
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 from typing import Any
 
@@ -60,6 +60,13 @@ class DatabaseAuditLog:
         self._db = db
         self._signer = signer
         self._lock = threading.Lock()
+        self._listeners: list[Callable[[AuditEvent], None]] = []
+        self.listener_errors = 0
+
+    def add_listener(self, fn: Callable[[AuditEvent], None]) -> None:
+        """Observe committed events (read-only projections such as workflow telemetry).
+        Listener failures are counted and never affect the audit append."""
+        self._listeners.append(fn)
 
     @property
     def identity(self) -> str:
@@ -122,7 +129,13 @@ class DatabaseAuditLog:
                 signature=signature,
             )
             sess.add(row)
-            return _row_to_event(row)
+            event = _row_to_event(row)
+        for fn in tuple(self._listeners):
+            try:
+                fn(event)
+            except Exception:
+                self.listener_errors += 1
+        return event
 
     def events(self, *, project_id: str | None = None) -> Sequence[AuditEvent]:
         with self._db.session() as sess:

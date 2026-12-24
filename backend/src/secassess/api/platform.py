@@ -63,6 +63,7 @@ from secassess.storage.repositories import (
 )
 from secassess.storage.secret_vault import DatabaseSecretVault, derive_fernet_key
 from secassess.wiring import Core, Keys, build_core
+from secassess.workflow.events import WorkflowEventStore
 
 
 def _env_flag(name: str) -> bool:
@@ -153,6 +154,7 @@ class Platform:
     findings: FindingService
     review_waves: ReviewWaveRunner
     reports: ReportService
+    workflow_events: WorkflowEventStore
     deployment: DeploymentSettings
     login_throttle: LoginThrottle
     browser_driver_factory: Callable[[], BrowserDriver] | None = None
@@ -224,6 +226,12 @@ def build_platform(
     last_kill = audit_log.latest(AuditAction.KILL_SWITCH)
     if last_kill is not None and last_kill.outcome == "engaged":
         core.cancellation.kill_all()
+    def _project_of(engagement_id: str) -> str | None:
+        rec = core.engagements.get(engagement_id)
+        return rec.engagement.project_id if rec else None
+
+    workflow_events = WorkflowEventStore(db=db, project_of=_project_of)
+    audit_log.add_listener(workflow_events.on_audit)
     observations = DatabaseObservationStore(db)
     recorder = ObservationRecorder(evidence=core.evidence, store=observations, audit=audit_log)
     recon = ReconAgent(core, recorder)
@@ -314,7 +322,8 @@ def build_platform(
         core=core, findings=findings, audit=audit_log,
         packets=PacketBuilder(mapping=mapping, observations=observations,
                               evidence=core.evidence, grounding=grounding,
-                              prompts=prompt_builder))
+                              prompts=prompt_builder),
+        events=workflow_events.emit)
 
     return Platform(
         db=db,
@@ -346,6 +355,7 @@ def build_platform(
             grounding=grounding, prompts=prompt_builder,
             checkpoint_path=checkpoint_path or _checkpoint_path(db),
             audit=audit_log, tracer_factory=tracer_factory_from_env(_trace_allowed),
+            events=workflow_events.emit,
         ),
         findings=findings,
         review_waves=review_waves,
@@ -353,6 +363,7 @@ def build_platform(
                               coverage=coverage, mapping=mapping, observations=observations,
                               evidence=core.evidence, registries=registries,
                               engagements=engagements, projects=projects),
+        workflow_events=workflow_events,
         deployment=deployment,
         login_throttle=LoginThrottle(deployment.login_max_failures,
                                      deployment.login_window_seconds),

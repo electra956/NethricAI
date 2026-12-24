@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import sqlite3
 import threading
+import time
 from collections.abc import Callable
 from datetime import datetime, timedelta
 from typing import Any, TypedDict, cast
@@ -31,6 +32,7 @@ from urllib.parse import urlsplit
 
 from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.sqlite import SqliteSaver
+from langgraph.errors import GraphInterrupt
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command, interrupt
 from langsmith import tracing_context
@@ -67,6 +69,7 @@ from secassess.contracts.orchestrator import (
     TaskState,
 )
 from secassess.contracts.recon import ObservationOrigin, ReconModule, ScopeStatus
+from secassess.contracts.workflow import AgentStatus, Feedback
 from secassess.coverage.service import CoverageService
 from secassess.knowledge.grounding import GroundingService
 from secassess.knowledge.hub import KnowledgeHub, Reader
@@ -76,6 +79,17 @@ from secassess.recon.parsers import ImportFormat
 from secassess.storage.db import Database
 from secassess.storage.orm import OrchestratorInboxRow, OrchestratorRunRow
 from secassess.wiring import Core
+from secassess.workflow.events import (
+    NODE_TEXT,
+    TASK_STATE,
+    Draft,
+    Emitter,
+    evidence_from,
+    last_task_state,
+    node_agent,
+    null_emitter,
+    summarize_counts,
+)
 
 from .planning import (
     PRIORITY,
@@ -89,6 +103,12 @@ from .planning import (
 )
 from .prompt_builder import PromptBuilder, PromptBuildError
 from .tracing import NullTracer, RunTracer
+
+S_PLANNING, S_EXECUTING, S_COMPLETED = (AgentStatus.PLANNING, AgentStatus.EXECUTING,
+                                        AgentStatus.COMPLETED)
+S_AWAITING, S_FAILED, S_DENIED = (AgentStatus.AWAITING_APPROVAL, AgentStatus.FAILED,
+                                  AgentStatus.DENIED)
+FEEDBACK_REPLAN, FEEDBACK_ANALYST = Feedback.REPLAN, Feedback.ANALYST_INPUT
 
 ORCHESTRATOR = Principal(id="agent.orchestrator", kind=PrincipalKind.AGENT,
                          roles=frozenset({Role.ANALYST}))
@@ -159,6 +179,7 @@ class Orchestrator:
         model: ModelComplete | None = None,
         tracer_factory: Callable[[AuthorizationRef], RunTracer] | None = None,
         approval_ttl: timedelta = timedelta(minutes=30),
+        events: Emitter | None = None,
     ) -> None:
         self._db = db
         self._core = core
@@ -173,6 +194,7 @@ class Orchestrator:
         self._model = model
         self._tracer_factory = tracer_factory
         self._approval_ttl = approval_ttl
+        self._events: Emitter = events or null_emitter
         self._conn = sqlite3.connect(checkpoint_path, check_same_thread=False)
         self._saver = SqliteSaver(self._conn)
         self._graph = self._build().compile(checkpointer=self._saver)
@@ -266,13 +288,74 @@ class Orchestrator:
             steps = s.get("steps", 0) + 1
             if steps > s["budget"]["max_steps"]:
                 return self._finish(s, RunStatus.BLOCKED, "run step budget exhausted")
-            out = fn(s)
+            if name != "finalize" and self._pause_flag(s["run_id"]):
+                # Analyst pause: stop at this node boundary until a human resumes.
+                self._audit_run(s, "paused", node=name)
+                interrupt({"run_id": s["run_id"], "paused": True, "node": name})
+            started = time.monotonic()
+            self._node_event(s, name, None, None)
+            try:
+                out = fn(s)
+            except GraphInterrupt:
+                self._node_event(s, name, {}, started, interrupted=True)
+                raise
+            self._node_event(s, name, out, started)
             out.setdefault("steps", steps)
             self._tracer(s).node(name, {"iteration": s.get("iteration"),
                                         "task": s.get("current_task"), "steps": steps})
             return out
 
         return node
+
+    def _node_event(self, s: RunState, name: str, out: dict[str, Any] | None,
+                    started: float | None, interrupted: bool = False) -> None:
+        """Explicit workflow telemetry for one graph node (never affects execution)."""
+        agent = node_agent(name)
+        if agent is None:
+            return
+        try:
+            a = self._authz(s)
+            task_id = s.get("current_task")
+
+            def emit(status: AgentStatus, label: str, summary: str, kind: str,
+                     **kw: Any) -> None:
+                self._events(Draft(agent_id=agent, status=status, label=label,
+                                   summary=summary, kind=kind, source="orchestrator",
+                                   project_id=a.project_id, assessment_id=a.engagement_id,
+                                   correlation_id=s["run_id"], task_id=task_id, **kw))
+            text = NODE_TEXT.get(name, name)
+            if out is None:
+                active = S_PLANNING if agent == "orchestrator" else S_EXECUTING
+                emit(active, "Planning" if active is S_PLANNING else "Executing", text,
+                     "node.started")
+                return
+            ms = int((time.monotonic() - (started or time.monotonic())) * 1000)
+            if interrupted:
+                emit(S_AWAITING, "Awaiting human decision",
+                     "Interrupted: follow-ups need a human approval or rejection",
+                     "node.interrupted", duration_ms=ms, feedback=FEEDBACK_ANALYST)
+                return
+            if out.get("status") in FINAL_RUN_STATES:
+                return  # the run-finish audit event carries the outcome
+            task = last_task_state(out.get("tasks", []), task_id) if task_id else None
+            if name in TASK_NODES.values() and task is not None:
+                st, label = TASK_STATE.get(str(task.get("state")), TASK_STATE["done"])
+                result = task.get("result") or {}
+                summary = f"{text}: {task.get('reason') or ''}".strip()
+                counts = summarize_counts(result)
+                emit(st, label, summary + (f" ({counts})" if counts else ""), "node.finished",
+                     duration_ms=ms, evidence_refs=evidence_from(result),
+                     error=str(task.get("reason")) if st in {S_FAILED, S_DENIED} else None)
+                return
+            if agent == "orchestrator":
+                done = "Plan ready" if name == "plan" else "Evaluation done"
+                fb = FEEDBACK_REPLAN if out.get("replan") else None
+                emit(S_EXECUTING, done, f"{text}: done", "node.finished", duration_ms=ms,
+                     feedback=fb)
+                return
+            emit(S_COMPLETED, "Completed", f"{text}: done", "node.finished", duration_ms=ms)
+        except Exception:  # telemetry never affects execution
+            return
 
     def _finish(self, s: RunState, status: RunStatus, reason: str) -> dict[str, Any]:
         self._audit_run(s, f"finished:{status.value}", reason=reason)
@@ -810,12 +893,33 @@ class Orchestrator:
         snap = self._graph.get_state(self._config(run_id))
         if not snap.values:
             raise OrchestratorError("run not found")
+        self._set_pause(run_id, False)
         self._audit_run(snap.values, "resumed", by=actor.id)  # type: ignore[arg-type]
         if snap.interrupts:
             self._invoke(Command(resume={"by": actor.id}), run_id)
         elif snap.next:
             self._invoke(None, run_id)  # crashed/stopped mid-run: continue from checkpoint
         return self.view(run_id)
+
+    def pause(self, run_id: str, actor: Principal) -> dict[str, Any]:
+        """Ask a running run to stop at its next node boundary. Humans only; the run
+        continues only through ``resume`` (also human-only)."""
+        if actor.kind is not PrincipalKind.HUMAN or not actor.has_role(Role.ANALYST):
+            raise OrchestratorPermissionError("only human analysts pause runs")
+        with self._db.session() as sess:
+            row = sess.get(OrchestratorRunRow, run_id)
+            if row is None:
+                raise OrchestratorError("run not found")
+            if row.status in {x.value for x in FINAL_RUN_STATES} or row.cancelled:
+                raise OrchestratorError("run is already finished")
+            if row.status in {RunStatus.AWAITING_APPROVAL.value, RunStatus.PAUSED.value}:
+                raise OrchestratorError("run is not executing")
+            row.paused = True
+            project_id, engagement_id = row.project_id, row.engagement_id
+        self._audit.append(actor=actor, action=AuditAction.ORCHESTRATOR_RUN,
+                           outcome="pause_requested", project_id=project_id,
+                           engagement_id=engagement_id, subject_id=run_id, details={})
+        return {"run_id": run_id, "pause_requested": True}
 
     def _pending(self, run_id: str, request_id: str) -> tuple[RunState, ActionRequest]:
         snap = self._graph.get_state(self._config(run_id))
@@ -858,6 +962,17 @@ class Orchestrator:
         return self.view(run_id)
 
     # ---------------------------------------------------------------- storage
+    def _pause_flag(self, run_id: str) -> bool:
+        with self._db.session() as sess:
+            row = sess.get(OrchestratorRunRow, run_id)
+            return bool(row and row.paused)
+
+    def _set_pause(self, run_id: str, value: bool) -> None:
+        with self._db.session() as sess:
+            row = sess.get(OrchestratorRunRow, run_id)
+            if row is not None:
+                row.paused = value
+
     def _cancel_flag(self, run_id: str) -> bool:
         with self._db.session() as sess:
             row = sess.get(OrchestratorRunRow, run_id)
@@ -919,6 +1034,8 @@ class Orchestrator:
         if snap.interrupts and status not in FINAL_RUN_STATES:
             status = RunStatus.AWAITING_APPROVAL.value
             for it in snap.interrupts:
+                if (it.value or {}).get("paused"):
+                    status = RunStatus.PAUSED.value
                 awaiting += list((it.value or {}).get("awaiting_approval", []))
         view = {
             "run_id": run_id, "status": status, "status_reason": s.get("status_reason"),

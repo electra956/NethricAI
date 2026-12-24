@@ -8,7 +8,7 @@ Generated from the running FastAPI application (`secassess.api.app`). Interactiv
   - Every route under `/api/v1/projects/{project_id}` requires membership of that project. A structural guard returns 404 to outsiders (ADR-054).
   - Role checks (analyst, approver, reviewer, admin) are enforced per route.
   - Actions that execute anything go through the policy service and the execution gate.
-- **Routes:** 109 in total.
+- **Routes:** 114 in total.
 
 | Area | Method | Path | Summary |
 |---|---|---|---|
@@ -81,8 +81,13 @@ Generated from the running FastAPI application (`secassess.api.app`). Interactiv
 | projects: orchestrator | `GET` | `/api/v1/projects/{project_id}/orchestrator/runs/{run_id}` |  |
 | projects: orchestrator | `POST` | `/api/v1/projects/{project_id}/orchestrator/runs/{run_id}/approve` |  |
 | projects: orchestrator | `POST` | `/api/v1/projects/{project_id}/orchestrator/runs/{run_id}/cancel` |  |
+| projects: orchestrator | `POST` | `/api/v1/projects/{project_id}/orchestrator/runs/{run_id}/pause` | Stop a running run at its next node boundary (human analysts only) |
 | projects: orchestrator | `POST` | `/api/v1/projects/{project_id}/orchestrator/runs/{run_id}/reject` |  |
 | projects: orchestrator | `POST` | `/api/v1/projects/{project_id}/orchestrator/runs/{run_id}/resume` |  |
+| projects: workflow | `GET` | `/api/v1/projects/{project_id}/engagements/{engagement_id}/workflow/architecture` | Workflow nodes and edges with runtime maturity |
+| projects: workflow | `GET` | `/api/v1/projects/{project_id}/engagements/{engagement_id}/workflow/events` | Ordered workflow events (`after`, `limit`, `correlation_id`) |
+| projects: workflow | `GET` | `/api/v1/projects/{project_id}/engagements/{engagement_id}/workflow/state` | Latest event per node, counters and runs (refresh recovery) |
+| projects: workflow | `GET` | `/api/v1/projects/{project_id}/engagements/{engagement_id}/workflow/stream` | Server-Sent Events; resumes after `Last-Event-ID` |
 | projects: overview | `GET` | `/api/v1/projects/{project_id}/engagements/{engagement_id}/overview` |  |
 | projects: recon | `POST` | `/api/v1/projects/{project_id}/engagements/{engagement_id}/recon/imports` |  |
 | projects: recon | `GET` | `/api/v1/projects/{project_id}/engagements/{engagement_id}/recon/observations` |  |

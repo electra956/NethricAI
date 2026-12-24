@@ -16,6 +16,7 @@ import {
   Radar,
   Settings,
   ShieldAlert,
+  Workflow,
 } from "lucide-react";
 import { apiFetch, ApiError, getStoredToken, setStoredToken } from "./api.ts";
 import { AuthScreen } from "./components/AuthScreen.tsx";
@@ -29,6 +30,7 @@ import { ReconView } from "./components/nethric/ReconView.tsx";
 import { BrowserWorkspaceView } from "./components/nethric/BrowserWorkspaceView.tsx";
 import { TestCasesView } from "./components/nethric/TestCasesView.tsx";
 import { AgentControlView } from "./components/nethric/AgentControlView.tsx";
+import { LiveWorkflowView } from "./components/workflow/LiveWorkflowView.tsx";
 import { FindingsView } from "./components/nethric/FindingsView.tsx";
 import { EvidenceView } from "./components/nethric/EvidenceView.tsx";
 import { AuditView } from "./components/nethric/AuditView.tsx";
@@ -48,6 +50,7 @@ type View =
   | "registries"
   | "testcases"
   | "agents"
+  | "workflow"
   | "findings"
   | "evidence"
   | "audit"
@@ -72,6 +75,7 @@ const NAV: Array<{ group: string; items: Array<{ id: View; label: string; icon: 
       { id: "registries", label: "Prompts & Skills", icon: <BookOpen className="h-4 w-4" /> },
       { id: "testcases", label: "Test Cases", icon: <ListChecks className="h-4 w-4" /> },
       { id: "agents", label: "Agent Control Center", icon: <Bot className="h-4 w-4" /> },
+      { id: "workflow", label: "Live Workflow", icon: <Workflow className="h-4 w-4" /> },
     ],
   },
   {
@@ -261,7 +265,8 @@ export default function App() {
           </span>
         </header>
 
-        <div className="mx-auto max-w-7xl space-y-6 p-6">
+        {view === "workflow" && <LiveWorkflowView key={`${projectId}:${engagementId}`} project={project} engagement={engagement} />}
+        <div className={`mx-auto max-w-7xl space-y-6 p-6 ${view === "workflow" ? "hidden" : ""}`}>
           {error && <ErrorState error={error} onRetry={() => { setError(null); loadProjects().catch(() => {}); }} />}
 
           {view === "overview" && <OverviewView project={project} engagement={engagement} policy={policy} ready={ready} readyError={readyError} go={(v) => setView(v as View)} />}

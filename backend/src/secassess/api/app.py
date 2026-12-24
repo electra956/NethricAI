@@ -61,6 +61,7 @@ from secassess.api.schemas import (
     UpdateProjectRequest,
     UserResponse,
 )
+from secassess.api.workflow_routes import register_workflow_routes
 from secassess.contracts.audit import AuditAction
 from secassess.contracts.common import Principal, PrincipalKind, Role, new_id, utcnow
 from secassess.contracts.engagement import (
@@ -1256,6 +1257,8 @@ def create_app(core: Core | None = None, platform: Platform | None = None) -> Fa
     # Phase 8: reports, role administration and engagement overview.
     register_report_routes(app, plat, current_user, require_project)
     register_admin_routes(app, plat, current_user, require_project)
+    # Phase 10.5: live workflow visualization (events, SSE stream, pause).
+    register_workflow_routes(app, plat, current_user, require_project)
 
     # Phase 9 (ADR-054): the project boundary is a structural guard, not a per-handler
     # convention. Every route under /projects/{project_id} first resolves this dependency,

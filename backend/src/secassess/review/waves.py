@@ -35,6 +35,7 @@ from secassess.contracts.common import Principal, PrincipalKind, Role, new_id
 from secassess.contracts.observation import UntrustedContent
 from secassess.contracts.recon import ScopeStatus
 from secassess.contracts.task import TaskStatus
+from secassess.contracts.workflow import AgentStatus, Feedback
 from secassess.coverage.catalog_loader import baseline_catalog
 from secassess.coverage.mapping import facts_for, map_feature
 from secassess.evidence.integrity import EvidenceRecorder
@@ -45,6 +46,8 @@ from secassess.mapping.service import MappingService
 from secassess.orchestrator.prompt_builder import PromptBuilder
 from secassess.recon.store import ObservationStore
 from secassess.wiring import Core
+from secassess.workflow.catalog import specialist_node_id
+from secassess.workflow.events import REVIEW_TASK, Draft, Emitter, null_emitter
 
 from .findings import DOMAIN_AREAS, AuditUnavailableError, FindingService
 from .impact import analyze
@@ -163,7 +166,8 @@ def _reviewable(attrs: Any) -> dict[str, Any]:
 
 class ReviewWaveRunner:
     def __init__(self, *, core: Core, findings: FindingService, packets: PacketBuilder,
-                 audit: AuditSink, agents: Sequence[SpecialistAgent] = DEFAULT_AGENTS) -> None:
+                 audit: AuditSink, agents: Sequence[SpecialistAgent] = DEFAULT_AGENTS,
+                 events: Emitter | None = None) -> None:
         self._core = core
         self._findings = findings
         self._packets = packets
@@ -172,6 +176,34 @@ class ReviewWaveRunner:
         self._staged: dict[str, dict[str, Any]] = {}
         self._outcomes: dict[str, dict[str, Any]] = {}
         self._lock = threading.Lock()
+        self._events: Emitter = events or null_emitter
+        self._durations: dict[tuple[str, str], int] = {}
+
+    def _emit(self, d: SpecialistDomain, wave_id: str, project_id: str, engagement_id: str,
+              status: AgentStatus, label: str, summary: str, **kw: Any) -> None:
+        try:
+            self._events(Draft(agent_id=specialist_node_id(d.value), status=status,
+                               label=label, summary=summary, source="review_wave",
+                               project_id=project_id, assessment_id=engagement_id,
+                               correlation_id=wave_id, task_id=f"{wave_id}:{d.value}", **kw))
+        except Exception:  # telemetry never affects execution
+            return
+
+    def _emit_final(self, d: SpecialistDomain, wave_id: str, project_id: str,
+                    engagement_id: str, t: dict[str, Any]) -> None:
+        st, label = REVIEW_TASK.get(t["status"], REVIEW_TASK["failed"])
+        missing = list(t.get("missing_evidence") or [])
+        with self._lock:
+            ms = self._durations.pop((wave_id, d.value), None)
+        summary = (f"{len(t['candidates'])} new candidate(s), {len(t['merged'])} merged; "
+                   f"{len(missing)} missing-evidence note(s)")
+        if t.get("reason"):
+            summary += f". {t['reason']}"
+        self._emit(d, wave_id, project_id, engagement_id, st, label, summary,
+                   kind="review.task", duration_ms=ms,
+                   evidence_refs=tuple(t["candidates"]) + tuple(t["merged"]),
+                   error=t.get("reason") if st is AgentStatus.FAILED else None,
+                   feedback=Feedback.MISSING_EVIDENCE if missing else None)
 
     def install(self, admin: Principal) -> None:
         self._core.gate.register_handler(CAPABILITY, self._handle, admin)
@@ -278,6 +310,9 @@ class ReviewWaveRunner:
                     tasks[d], candidates_left = self._accept(
                         d, f, ctx, wave_id, eng.project_id, eng.id, candidates_left,
                         staged["analyst"])
+                for d in level:
+                    if d in tasks:
+                        self._emit_final(d, wave_id, eng.project_id, eng.id, tasks[d])
         finally:
             pool.shutdown(wait=False, cancel_futures=True)
         for d, t in tasks.items():
@@ -312,11 +347,20 @@ class ReviewWaveRunner:
                    engagement_id: str, environment: str, flag: threading.Event,
                    stop: Callable[[], bool]) -> Any:
         agent = self.agents[d]
-        packet = self._packets.build(
-            task_id=new_id("rvt"), wave_id=wave_id, domain=d, agent_id=agent.agent_id,
-            project_id=project_id, engagement_id=engagement_id, environment=environment,
-            should_stop=lambda: flag.is_set() or stop())
-        return agent.review(packet)
+        started = time.monotonic()
+        self._emit(d, wave_id, project_id, engagement_id, AgentStatus.EXECUTING, "Reviewing",
+                   "Reviewing approved, verified evidence (no tools, no traffic)",
+                   kind="review.started")
+        try:
+            packet = self._packets.build(
+                task_id=new_id("rvt"), wave_id=wave_id, domain=d, agent_id=agent.agent_id,
+                project_id=project_id, engagement_id=engagement_id, environment=environment,
+                should_stop=lambda: flag.is_set() or stop())
+            return agent.review(packet)
+        finally:
+            with self._lock:
+                self._durations[(wave_id, d.value)] = int(
+                    (time.monotonic() - started) * 1000)
 
     def _accept(self, d: SpecialistDomain, fut: Any, ctx: ExecutionContext, wave_id: str,
                 project_id: str, engagement_id: str, left: int, analyst: Principal,

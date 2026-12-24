@@ -42,6 +42,7 @@ TERMINAL_TASK_STATES = frozenset({TaskState.DONE, TaskState.FAILED, TaskState.DE
 class RunStatus(StrEnum):
     RUNNING = "running"
     AWAITING_APPROVAL = "awaiting_approval"  # interrupted at a human approval point
+    PAUSED = "paused"  # interrupted at a node boundary by an analyst (Phase 10.5)
     COMPLETED = "completed"
     PARTIAL = "partial"  # finished, but some work was denied, rejected, failed or gapped
     BLOCKED = "blocked"  # cannot continue: scope invalid, kill switch, budget, ...

@@ -456,6 +456,7 @@ class OrchestratorRunRow(Base):
     status: Mapped[str] = mapped_column(String(32), nullable=False)
     created_by: Mapped[str] = mapped_column(String(128), nullable=False)
     cancelled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    paused: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     summary_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
@@ -570,6 +571,36 @@ class RevokedTokenRow(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     revoked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
+
+
+# ------------------------------------------------ Phase 10.5: workflow visualization
+class WorkflowEventRow(Base):
+    """Operational telemetry for the live workflow visualizer (not a compliance record:
+    the hash-chained audit log is). Bounded, redacted summaries and identifiers only."""
+
+    __tablename__ = "workflow_events"
+
+    seq: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    event_id: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    project_id: Mapped[str] = mapped_column(
+        String(128), ForeignKey("projects.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    assessment_id: Mapped[str] = mapped_column(String(128), index=True, nullable=False)
+    correlation_id: Mapped[str | None] = mapped_column(String(160), index=True, nullable=True)
+    agent_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    task_id: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    kind: Mapped[str] = mapped_column(String(64), nullable=False)
+    prev_status: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    status: Mapped[str] = mapped_column(String(32), nullable=False)
+    label: Mapped[str] = mapped_column(String(80), nullable=False)
+    summary: Mapped[str] = mapped_column(String(400), nullable=False)
+    duration_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    evidence_refs_json: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
+    error: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    feedback: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    source: Mapped[str] = mapped_column(String(32), nullable=False)
+    audit_seq: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
 # The audit log is append-only at the database level too (ADR-048): UPDATE and DELETE on
 # audit_events abort, independent of application code.

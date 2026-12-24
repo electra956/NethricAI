@@ -1,6 +1,42 @@
 # Phase handoff
 
-## Current phase: 10 (Global Product Packaging & Distribution): **release candidate 0.10.0rc1; not published**
+## Current phase: 10.5 (Live Agentic Workflow Visualization): **acceptance criteria pass; not committed**
+Date: 2026-12-24.
+
+- **Acceptance:** all 11 criteria pass (`docs/acceptance/phase-10.5.md`).
+- **Docs:** `docs/LIVE_WORKFLOW_VISUALIZER.md`, `docs/AGENT_EXECUTION_EVENTS.md`,
+  `docs/WORKFLOW_ARCHITECTURE.md`, ADR-063.
+- **Next phase:** Phase 11A must not start without owner approval.
+
+### Verification (real output)
+| Check | Result |
+|---|---|
+| Backend ruff / mypy / pytest | clean / clean / **328 passed** |
+| Evaluation gates | mandatory gates pass |
+| Frontend vitest / tsc / build | 18 passed / clean / built |
+| Headless Chromium against the live demo backend | live stream, refresh recovery, replay and approvals verified; 0 console errors |
+
+### Delivered
+- **Backend:**
+  - `workflow/` (catalog, event store, audit projection);
+  - `contracts/workflow.py`;
+  - `api/workflow_routes.py`: architecture, state, events, SSE stream and pause;
+  - orchestrator node events and pause (`RunStatus.PAUSED`);
+  - review-wave task events;
+  - an audit-log listener hook;
+  - migration `0009`.
+- **Frontend:** `components/workflow/` (view, node, model, stream, export plus tests), the
+  "Live Workflow" navigation entry, and Vitest 3.2.4 (dev only).
+
+### Open items
+- Docker lifecycle e2e not re-run for Phase 10.5. Images need rebuilding to include the
+  view and migration `0009`.
+- Run `alembic upgrade head` on existing databases: `create_all` does not add the
+  `orchestrator_runs.paused` column.
+- The backend `.venv` was recreated (`uv sync --all-extras`) after a failed partial
+  recreation during this phase.
+
+## Previous phase: 10 (Global Product Packaging & Distribution): **release candidate 0.10.0rc1; not published**
 Date: 2026-12-24.
 
 - **Acceptance:** clean install and compatible upgrade verified on real Docker; documents

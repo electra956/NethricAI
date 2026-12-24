@@ -767,3 +767,31 @@ owner's actions.
 - The website source (`site/mkdocs.yml`) builds strictly, so broken links fail the build.
 - Platform support is stated per platform as tested, CI-configured-but-not-executed, or
   untested. Compliance and performance claims are not made.
+
+### ADR-063 · 2026-12-24 · Accepted · Phase 10.5 live workflow events, pause, and a frontend test runner
+**Context:** The live workflow visualizer needs real execution status per agent, live
+updates, refresh recovery and replay, without simulating activity and without weakening any
+control.
+**Decision:**
+- A separate, redacted telemetry stream, `workflow_events` (migration `0009`), is fed by:
+  - explicit `node.started` / `node.finished` events from the orchestrator node guard and
+    the review-wave runner, with measured durations;
+  - a pure projection of committed audit events, through a new
+    `DatabaseAuditLog.add_listener` hook.
+
+  The audit log stays the compliance record; telemetry authorizes nothing, and failures in
+  it are counted and swallowed so they can never block execution or auditing.
+- Delivery uses Server-Sent Events: `fetch` streaming with the bearer header, a
+  `Last-Event-ID` cursor, and a bounded stream lifetime so clients re-authenticate.
+  WebSockets were not needed.
+- **Pause** is a durable per-run flag, checked by the node guard *after* the cancellation,
+  kill-switch, scope and budget checks. It stops the run at a LangGraph `interrupt` and adds
+  `RunStatus.PAUSED`. Only humans can pause; resume is the existing human-only endpoint.
+- Frontend unit tests use **Vitest 3.2.4**, a dev dependency only, pinned exactly. No
+  runtime dependency was added; diagram export is dependency-free.
+- The visualizer shows the 11 specialists that exist. XSS, SQL injection and SSRF are
+  mapped to the existing input-handling reviewers rather than invented as agents.
+
+**Consequences:** history starts at migration 0009; the stream polls the database (0.4 s)
+and is not load-tested; capability enablement is still in-memory per process, so after a
+restart the architecture view shows capabilities as disabled.

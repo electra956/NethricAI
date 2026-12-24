@@ -34,6 +34,9 @@ nav:
       - Localization: localization.md
   - Project:
       - Architecture: architecture.md
+      - Workflow architecture: WORKFLOW_ARCHITECTURE.md
+      - Live workflow visualizer: LIVE_WORKFLOW_VISUALIZER.md
+      - Agent execution events: AGENT_EXECUTION_EVENTS.md
       - Decisions (ADRs): decisions.md
       - Roadmap: roadmap.md
       - Release readiness: release-readiness.md
