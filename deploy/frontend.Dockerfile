@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1.7
 # Production dashboard + TLS edge (Phase 9). Reproducible build from package-lock.json,
 # served by unprivileged nginx (non-root, port 8443).
-FROM node:22.12-alpine AS build
+FROM node:22.24-alpine AS build
 WORKDIR /app
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --no-audit --no-fund
