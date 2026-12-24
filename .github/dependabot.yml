@@ -10,7 +10,13 @@ updates:
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
-  - {package-ecosystem: github-actions, directory: /, schedule: {interval: weekly}}
+  # Action majors can change inputs, and upload/download-artifact must move together.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: {interval: weekly}
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
   # Base-image majors (e.g. Node 22 -> 26) change the runtime; handle them deliberately.
   - package-ecosystem: docker
     directory: /deploy
