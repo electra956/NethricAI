@@ -49,7 +49,7 @@ jobs:
           uv run alembic upgrade head
       - name: Evaluation gates (owner-confirmed thresholds)
         run: PYTHONPATH=. uv run python -m evals.run --out ../eval-results
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with: {name: eval-results, path: eval-results/}
 
@@ -159,7 +159,7 @@ jobs:
       - run: cd backend && uv run --no-sync python ../deploy/license_inventory.py ../requirements-runtime.txt > ../licenses-python.csv
       - run: cd frontend && npm ci && npm sbom --sbom-format cyclonedx --omit dev > ../sbom-frontend.cdx.json
       - run: python3 deploy/license_policy.py licenses-python.csv
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: sbom-and-licenses
           path: |

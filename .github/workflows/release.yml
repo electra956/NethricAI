@@ -69,9 +69,9 @@ jobs:
         run: |
           mkdir -p release && cp cli/dist/* sbom/* release/ && cp LICENSE NOTICE release/
           (cd release && sha256sum * > SHA256SUMS && cat SHA256SUMS)
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: {name: release, path: release/}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: {name: images, path: images/}
 
   verify:
