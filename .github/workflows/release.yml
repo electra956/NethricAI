@@ -87,7 +87,9 @@ jobs:
       - run: cd release && sha256sum -c SHA256SUMS
       - run: gunzip -c images/*.tar.gz | docker load
       - name: Build the previous version for the upgrade test
-        run: REGISTRY=$REGISTRY deploy/e2e/build-images.sh ${{ needs.build.outputs.version }} 0.8.0 v0.8.0 || echo "no v0.8.0 tag: upgrade test skipped" > upgrade-skipped
+        run: |
+          REGISTRY=$REGISTRY deploy/e2e/build-images.sh ${{ needs.build.outputs.version }} 0.8.0 v0.8.0 \
+            || echo "no v0.8.0 tag: upgrade test skipped" > upgrade-skipped
       - name: Lifecycle (install, port conflict, backup/restore, upgrade, rollback, uninstall)
         run: |
           WHEEL=$(ls release/*.whl)

@@ -102,7 +102,7 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with: {version: "${{ env.UV_VERSION }}", python-version: "${{ env.PYTHON_VERSION }}"}
       - run: uvx bandit==1.8.6 -r backend/src -ll
-      - run: uvx semgrep==1.97.0 scan --config p/python --config p/owasp-top-ten --error backend/src frontend/src
+      - run: uvx --with "setuptools<81" semgrep==1.97.0 scan --config p/python --config p/owasp-top-ten --error backend/src frontend/src
 
   sca:
     name: SCA (pip-audit, npm audit)
@@ -134,9 +134,9 @@ jobs:
       - run: docker build -f deploy/backend.Dockerfile -t nethric-backend:ci .
       - run: docker build -f deploy/frontend.Dockerfile -t nethric-edge:ci .
       - name: Trivy (fail on HIGH/CRITICAL with a fix available)
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with: {image-ref: "nethric-backend:ci", severity: "HIGH,CRITICAL", ignore-unfixed: true, exit-code: "1"}
-      - uses: aquasecurity/trivy-action@0.28.0
+      - uses: aquasecurity/trivy-action@v0.36.0
         with: {image-ref: "nethric-edge:ci", severity: "HIGH,CRITICAL", ignore-unfixed: true, exit-code: "1"}
       - name: Image SBOMs (CycloneDX)
         uses: anchore/sbom-action@v0

@@ -37,7 +37,7 @@ Image SBOMs are produced in CI (`anchore/sbom-action`) once images are built.
 | MPL-2.0 (certifi; meteorjson as MPL-2.0 AND (Apache-2.0 OR MIT)) | 2 |
 | LGPL-3.0-only (psycopg, psycopg-binary) | 2 |
 | PSF-2.0 | 1 |
-| Platform-conditional, not installed on Windows (uvloop; httpx2-jsfetch for Emscripten only) | 2 |
+| Platform-conditional (uvloop: not on Windows; tzdata: Windows only; httpx2-jsfetch: Emscripten only) | 3 |
 
 Frontend production dependencies: MIT (15), ISC (9), BSD-3-Clause (1).
 
@@ -51,8 +51,10 @@ Frontend production dependencies: MIT (15), ISC (9), BSD-3-Clause (1).
 - **Exceptions** (`deploy/license_policy.py`) cover *absence only*:
   - `uvloop` is not installed on Windows. The Linux CI job installs it and checks it.
   - `httpx2-jsfetch` is Emscripten-only.
+  - `tzdata` is Windows-only (`sys_platform == 'win32'`), so it is absent on Linux CI and in
+    images. Its installed metadata on Windows declares Apache-2.0 (checked 2026-12-24).
 
-  An installed copy of either is still checked.
+  An installed copy of any of them is still checked.
 
 This is an engineering inventory, not legal advice. Have counsel confirm the policy
 before you distribute images to clients.

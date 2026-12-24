@@ -1,0 +1,8 @@
+# Normalise line endings in the repository to LF (shell scripts break on CRLF in CI).
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.ico binary
+*.docx binary
+*.gz binary
+*.whl binary

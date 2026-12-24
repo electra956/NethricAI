@@ -1,6 +1,20 @@
 version: 2
 updates:
   - {package-ecosystem: pip, directory: /backend, schedule: {interval: weekly}, open-pull-requests-limit: 5}
-  - {package-ecosystem: npm, directory: /frontend, schedule: {interval: weekly}, open-pull-requests-limit: 5}
+  # Major frontend upgrades (React 19, Vite 8, TypeScript 7, Tailwind 4, lucide 1.x) need a
+  # planned migration and a decision record; Dependabot proposes minor and patch updates only.
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule: {interval: weekly}
+    open-pull-requests-limit: 5
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
   - {package-ecosystem: github-actions, directory: /, schedule: {interval: weekly}}
-  - {package-ecosystem: docker, directory: /deploy, schedule: {interval: weekly}}
+  # Base-image majors (e.g. Node 22 -> 26) change the runtime; handle them deliberately.
+  - package-ecosystem: docker
+    directory: /deploy
+    schedule: {interval: weekly}
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]

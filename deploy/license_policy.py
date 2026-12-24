@@ -19,6 +19,8 @@ EXCEPTIONS: dict[str, str] = {
                       "on deployment targets",
     "uvloop": "platform-conditional (not installed on Windows hosts); the Linux CI job "
               "installs it and checks its license metadata",
+    "tzdata": "platform-conditional (sys_platform == 'win32'); not installed on Linux CI or "
+              "images; Apache-2.0 per its installed metadata on Windows",
 }
 
 
