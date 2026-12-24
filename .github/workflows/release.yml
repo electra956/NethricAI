@@ -38,7 +38,7 @@ jobs:
           echo "tag=$TAG package=$PKG"
           [ "$TAG" = "$PKG" ] || { echo "tag/package version mismatch"; exit 1; }
           echo "version=$TAG" >> "$GITHUB_OUTPUT"
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@v7
         with: {version: "${{ env.UV_VERSION }}", python-version: "3.12"}
       - name: CLI wheel and sdist
         run: cd cli && uv build && uvx twine==6.1.0 check dist/*
