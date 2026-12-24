@@ -1,0 +1,44 @@
+# Product website / documentation source (Phase 10). Build locally with:
+#   uvx --with mkdocs-material mkdocs build -f site/mkdocs.yml --strict
+# Publishing (e.g. GitHub Pages) is an owner-approved, separate action.
+site_name: Nethric AI
+site_description: Policy-governed, evidence-first security assessment platform (self-hosted)
+repo_url: https://github.com/electra956/NethricAI
+docs_dir: ../docs
+site_dir: ../site-build
+strict: true
+theme:
+  name: material
+  palette:
+    scheme: slate
+    primary: custom
+    accent: custom
+  features: [navigation.sections, content.code.copy]
+extra_css: [assets/nethric.css]
+nav:
+  - Home: index.md
+  - Get started:
+      - Install: install.md
+      - CLI reference: cli-reference.md
+      - Release notes: release-notes.md
+  - Operate:
+      - Deployment: deployment.md
+      - Rollback & recovery: rollback.md
+      - Incident response: incident-response.md
+  - Trust:
+      - Security boundaries: security-boundaries.md
+      - Threat model: threat-model.md
+      - Evaluations: evaluations.md
+      - Supply chain: supply-chain.md
+      - Accessibility: accessibility.md
+      - Localization: localization.md
+  - Project:
+      - Architecture: architecture.md
+      - Decisions (ADRs): decisions.md
+      - Roadmap: roadmap.md
+      - Release readiness: release-readiness.md
+not_in_nav: |
+  acceptance/*
+  demo/*
+  supply-chain/*
+  owner-approval-checklist.md

@@ -1,0 +1,57 @@
+# nethric-ai lifecycle run on Ubuntu 24.04 (WSL2), Docker Engine 29.1.3, Compose 2.40.3
+# command: deploy/e2e/lifecycle.sh <wheel> 0.8.0 0.10.0   (images built by deploy/e2e/build-images.sh)
+=== fresh install: doctor before setup, setup, doctor after
+PASS $WORK/venv/bin/nethric-ai doctor -> rc 0
+PASS $WORK/venv/bin/nethric-ai setup --non-interactive --admin-email admin@e2e.example --answers $WORK/answers.json -> rc 0
+PASS secrets 0600
+PASS $WORK/venv/bin/nethric-ai doctor -> rc 0
+=== port conflict is refused before anything starts
+PASS $WORK/venv/bin/nethric-ai start --yes -> rc 2
+PASS port-conflict message
+=== start 0.8.0: downloads need consent (third-party postgres image), then start
+PASS $WORK/venv/bin/nethric-ai start --yes -> rc 0
+PASS HTTP->HTTPS redirect keeps port
+PASS $WORK/venv/bin/nethric-ai status -> rc 0
+PASS create project alpha
+schema revision: 0007_phase8_reports
+=== backup, change data, restore
+PASS $WORK/venv/bin/nethric-ai backup -> rc 0
+PASS create project beta
+PASS projects alpha,beta
+PASS $WORK/venv/bin/nethric-ai restore $WORK/home/backups/nethric-0.8.0-20261223T164133Z-manual.dump -> rc 3
+PASS $WORK/venv/bin/nethric-ai restore $WORK/home/backups/nethric-0.8.0-20261223T164133Z-manual.dump --yes -> rc 0
+PASS audit chain verified after restore
+PASS restore returned to alpha only
+=== tampered backup is refused
+PASS $WORK/venv/bin/nethric-ai restore $WORK/tampered.dump --yes -> rc 1
+=== upgrade 0.8.0 -> 0.10.0 (backup, migrate, restart)
+PASS $WORK/venv/bin/nethric-ai update --to 0.10.0 -> rc 3
+PASS $WORK/venv/bin/nethric-ai update --to 0.10.0 --yes -> rc 0
+schema revision: 0008_phase9_hardening
+PASS data preserved across upgrade
+PASS migration ran (0007_phase8_reports -> 0008_phase9_hardening)
+PASS $WORK/venv/bin/nethric-ai status -> rc 0
+=== rollback to 0.8.0 restores the pre-upgrade database
+PASS create project gamma on 0.10.0
+PASS $WORK/venv/bin/nethric-ai update --rollback --yes -> rc 0
+PASS schema back at 0007_phase8_reports
+PASS rollback returned to pre-upgrade data
+=== re-upgrade, restart, persistence
+PASS $WORK/venv/bin/nethric-ai update --to 0.10.0 --yes -> rc 0
+PASS $WORK/venv/bin/nethric-ai restart -> rc 0
+PASS $WORK/venv/bin/nethric-ai stop -> rc 0
+PASS $WORK/venv/bin/nethric-ai start -> rc 0
+PASS data persists across stop/start
+=== logs, support bundle (local, redacted)
+PASS $WORK/venv/bin/nethric-ai logs backend --tail 20 -> rc 0
+PASS $WORK/venv/bin/nethric-ai support-bundle --include-logs -> rc 0
+PASS bundle redacted
+=== uninstall keeps data; purge removes it
+PASS $WORK/venv/bin/nethric-ai uninstall --yes -> rc 0
+PASS volume kept
+PASS $WORK/venv/bin/nethric-ai start --yes -> rc 0
+PASS data intact after reinstall
+PASS $WORK/venv/bin/nethric-ai uninstall --purge-data --purge-backups --yes -> rc 0
+PASS volume purged
+RESULT: 41 passed, 0 failed (work dir $WORK)
+== e2e exit=0 16:56:41

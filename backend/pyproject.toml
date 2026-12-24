@@ -3,6 +3,7 @@ name = "secassess"
 version = "0.1.0"
 description = "Policy-governed, evidence-first assistant for authorized web, API and AI application assessments."
 readme = "README.md"
+license = "Apache-2.0"
 requires-python = ">=3.12"
 dependencies = [
     "alembic>=1.13,<2",

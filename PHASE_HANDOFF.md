@@ -1,6 +1,91 @@
 # Phase handoff
 
-## Current phase: 9 (Enterprise Security, Evaluations & Deployment): **release candidate; production readiness NOT claimed**
+## Current phase: 10 (Global Product Packaging & Distribution): **release candidate 0.10.0rc1; not published**
+Date: 2026-12-24.
+
+- **Acceptance:** clean install and compatible upgrade verified on real Docker; documents
+  match the commands; artifacts checked; mandatory security tests pass.
+- **Publication:** a separate owner action (`docs/owner-approval-checklist.md`). Nothing
+  was pushed, published or reconfigured.
+- **Next phase:** do not start Phase 11 without owner approval.
+
+### Verification (real output)
+| Command | Result |
+|---|---|
+| Lifecycle on Docker (`deploy/e2e/lifecycle.sh`, WSL2 Ubuntu 24.04, Docker 29.1.3) | **41 passed, 0 failed**: install, port conflict, consent, redirect, backup/restore with audit-chain check, tamper refusal, upgrade 0.8.0 → 0.10.0 (`0007 → 0008`), rollback, persistence, support bundle, uninstall and purge |
+| Backend `pytest` / mypy / ruff | 319 passed / clean / clean |
+| Evaluation gates | 17/17 mandatory pass |
+| CLI `pytest` / mypy / ruff / `twine check` | 32 passed, 1 skipped / clean / clean / PASSED |
+| `pip-audit` (CLI) / license policy / compose validation | none / OK / all valid |
+
+Details: `docs/release-readiness.md`, `docs/acceptance/phase-10.md`.
+
+### Owner decisions this phase
+- **License:** Apache-2.0.
+- **Namespaces:** `ghcr.io/electra956` and PyPI `nethric-ai` (unclaimed when checked).
+- **Docker for testing:** installed in WSL Ubuntu at the owner's request.
+- **Roadmap:** Phase 10 = packaging (ADR-059); isolated-lab validation moves to Phase 11.
+
+### Delivered
+- **`cli/` (`nethric-ai`):** 13 commands plus `version`; the first-run wizard; consent and
+  safety rules; versioned compose assets (core, `egress`, `monitoring`, a separate demo
+  project); the generated CLI reference with a docs-consistency test.
+- **Images:** OCI labels; non-editable install with build-time bytecode;
+  `SECASSESS_ROOT_DIR`; a 180 s health-check start period; a port-aware HTTP redirect;
+  `deploy/demo.Dockerfile` (**untested**).
+- **Release engineering:**
+  - `release.yml`: build → verify (lifecycle) → owner-approved publish (GHCR, cosign,
+    provenance, *draft* release) → separately approved PyPI;
+  - CI jobs for the CLI matrix and e2e;
+  - `.dockerignore`.
+- **Documentation:**
+  - `LICENSE`, `NOTICE`, `SECURITY.md`, `SUPPORT.md`, `CHANGELOG.md`;
+  - `docs/install.md`, `docs/cli-reference.md`, `docs/index.md`, `site/mkdocs.yml`;
+  - accessibility and localization readiness;
+  - release notes, the readiness report, the owner checklist, ADR-059…062.
+
+### Defects found by real testing and fixed
+1. **Invalid compose files:** `pids_limit` plus `deploy.resources` was invalid on Compose
+   2.40. This also hit the Phase 9 `deploy/compose.prod.yml`.
+2. **Restore verification for old versions:** it needed the running version's verifier.
+3. **Slow-host startup:** the editable install shipped no bytecode, and the 20 s health
+   start period was too short.
+4. **Tracebacks on timeouts:** uncaught subprocess timeouts.
+5. **HTTP redirect:** it dropped the port.
+6. **Download failures:** no retry on transient registry resets.
+7. **Test hygiene:** port-dependent tests; the lifecycle script didn't stop at critical
+   failures.
+
+### Running on this machine
+A private deployment runs in WSL at `https://localhost:8443`, started with `nethric-ai`.
+
+| What | Where / command |
+|---|---|
+| Administrator | `admin@nethric.local` |
+| Password file | `~/nethric-admin-password.txt` (WSL) |
+| Manage | `nethric-ai status` / `stop` / `start` |
+| Remove | `nethric-ai uninstall` (add `--purge-data` to delete data) |
+
+### Open items / blockers
+1. **Demo:** the `nethric-demo` image and `start --demo` are not built or tested.
+2. **Optional profiles:** `egress` and `monitoring` were never started (configuration
+   only).
+3. **CI and release workflows:** never executed. Signing, attestations, Trivy and image
+   SBOMs therefore have no results yet.
+4. **Untested platforms:** native Ubuntu, Docker Desktop, arm64, rootless/Podman, CLI on
+   Python 3.10/3.11/3.13.
+5. **WSL2 performance:** backend readiness takes about 1–2 minutes because of slow VM
+   I/O.
+6. **Phase 9 blockers remain:** independent review, MFA/SSO, browser sandbox, shared
+   throttling, secret manager, evaluation scope.
+
+### Next phase (11), once approved
+Isolated lab validation (per `docs/roadmap.md`). If release is the priority instead: close
+open items 1–3 first, then follow the owner checklist.
+
+---
+
+## Previous phase: 9 (Enterprise Security, Evaluations & Deployment): **release candidate; production readiness NOT claimed**
 Date: 2026-12-23.
 
 - **Gates:** the mandatory governance, isolation and evaluation gates pass in the tested

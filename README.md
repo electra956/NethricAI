@@ -14,8 +14,12 @@ cancellable.
 - Deploy and operate: [docs/deployment.md](docs/deployment.md),
   [docs/incident-response.md](docs/incident-response.md), [docs/rollback.md](docs/rollback.md)
 
-Current status: Phase 9 (enterprise security, evaluations and deployment) produced a
-**release candidate**. It is not production-ready: an independent security review and
-the CI, container and PostgreSQL verification are still outstanding (see
-[PHASE_HANDOFF.md](PHASE_HANDOFF.md)). Workers are disabled by default, every capability
-starts disabled, and no active-validation capability exists.
+- Install and operate: [docs/install.md](docs/install.md) (`nethric-ai` CLI),
+  [docs/cli-reference.md](docs/cli-reference.md)
+- Security reports: [SECURITY.md](SECURITY.md) · Help: [SUPPORT.md](SUPPORT.md)
+
+Current status: Phase 10 (packaging and distribution) produced **release candidate
+0.10.0rc1**. It is **not published**, and publication needs the owner's separate approval
+(see [docs/release-readiness.md](docs/release-readiness.md) and
+[docs/owner-approval-checklist.md](docs/owner-approval-checklist.md)). It is not
+production-ready for client use while the Phase 9 blockers remain. License: Apache-2.0.

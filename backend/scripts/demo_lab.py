@@ -88,6 +88,8 @@ def main() -> None:
     ap.add_argument("--dir", type=Path, default=DEFAULT_DIR)
     ap.add_argument("--fresh", action="store_true", help="delete previous demo state first")
     ap.add_argument("--serve", action="store_true", help="after run, serve API on :8000")
+    ap.add_argument("--host", default="127.0.0.1",
+                    help="API bind address for --serve (0.0.0.0 inside the demo container)")
     ap.add_argument("--fake-browser", action="store_true",
                     help="use the in-process test driver instead of Chromium")
     args = ap.parse_args()
@@ -130,7 +132,7 @@ def main() -> None:
         print("API on http://127.0.0.1:8000 -- run `npm --prefix frontend run dev` and open "
               "http://127.0.0.1:5173. Demo sign-ins: ana|aaron|rita|admin@demo.test / "
               f"{PASSWORD}. Ctrl+C to stop.")
-        uvicorn.run(create_app(platform=plat), host="127.0.0.1", port=8000,
+        uvicorn.run(create_app(platform=plat), host=args.host, port=8000,
                     log_level="warning")
 
 

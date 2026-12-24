@@ -711,3 +711,59 @@ run, the scripted demo reviewer confirmed one such false claim.
   approval. Dependabot covers pip, npm, Actions and Docker.
 
 **Not executed:** no workflow has run, because nothing was pushed.
+
+### ADR-059 · 2026-12-23 · Accepted · Phase 10 scope and the `nethric-ai` CLI
+**Context:** the owner's Phase 10 prompt is product packaging and distribution. The
+roadmap had planned isolated-lab validation as Phase 10; that moves to Phase 11.
+**Decision:**
+- **Package:** a separate, lightweight package `cli/` (`nethric-ai`, Typer, Apache-2.0)
+  manages versioned compose deployments of prebuilt images. It does not bundle the
+  backend.
+- **Safety rules, enforced in code and tests:**
+  - It never installs OS packages, starts services outside `start`/`restart`/`update`,
+    shares diagnostics, or deletes data unasked.
+  - Downloads, upgrades and destructive operations need consent. The interactive default
+    is *no*; without a terminal it needs `--yes`; destructive actions need a typed word.
+  - Exit codes: 0 ok, 1 failed, 2 prerequisite or configuration, 3 no consent.
+- **State:** everything lives under one home directory (`NETHRIC_HOME`, default
+  `~/.nethric-ai`, mode 0700). Secrets are 0600 and never printed.
+
+### ADR-060 · 2026-12-23 · Accepted · Compose profiles, private defaults and the isolated demo
+**Decision:**
+- **Core project:** PostgreSQL, a one-shot `migrate` job, the API and the TLS edge.
+  - Every container is non-root (apart from PostgreSQL's own entrypoint), read-only, with
+    `cap_drop: ALL` and `no-new-privileges`.
+  - Networks are internal; only the edge publishes, on `127.0.0.1` by default.
+  - CORS is empty, because the dashboard is served same-origin.
+- **Optional profiles:** `egress` (an allow-listed squid, required for any external
+  provider) and `monitoring`.
+- **Demo:** a **separate project** (`nethric-demo`) with its own image (backend, headless
+  Chromium and the simulated lab) that shares nothing with real data.
+- **Host-local providers:** Ollama on the host is not offered, because internal networks
+  have no route to it.
+- **Model keys:** API keys stay in the per-project vault, not in environment files.
+
+### ADR-061 · 2026-12-23 · Accepted · Release pipeline with owner-gated publication
+**Decision:** `release.yml`, triggered by a version tag:
+1. **build:** wheel and sdist; images (linux/amd64 only); CycloneDX SBOMs; a Trivy gate;
+   `SHA256SUMS`.
+2. **verify:** checksum check, a clean install, and the full lifecycle test, including an
+   upgrade from 0.8.0.
+3. **publish** (environment `release`, with the owner as required reviewer):
+   - push to GHCR;
+   - cosign keyless signatures by digest, and a signed `SHA256SUMS` bundle;
+   - SLSA build-provenance attestations;
+   - a **draft** GitHub Release.
+4. **pypi** (environment `pypi`, a separate approval): trusted publishing.
+
+Nothing becomes public automatically: the draft release and GHCR visibility remain the
+owner's actions.
+
+### ADR-062 · 2026-12-23 · Accepted · Documentation generated or tested against the code
+**Decision:**
+- `docs/cli-reference.md` is generated from the Typer app (`python -m nethric_ai.docgen`).
+- A test fails if the reference is stale, or if any user-facing document mentions a
+  `nethric-ai` command or option that does not exist (with a negative-control test).
+- The website source (`site/mkdocs.yml`) builds strictly, so broken links fail the build.
+- Platform support is stated per platform as tested, CI-configured-but-not-executed, or
+  untested. Compliance and performance claims are not made.

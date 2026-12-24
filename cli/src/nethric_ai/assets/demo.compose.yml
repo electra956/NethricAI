@@ -1,0 +1,38 @@
+# Isolated local demo (separate compose project `nethric-demo`). It shares nothing with a
+# real deployment: no volumes, networks or secrets. The simulated lab application runs on
+# loopback *inside* the demo container. The demo container has no internet route: its
+# only network is internal, and only the demo edge publishes a loopback port.
+name: nethric-demo
+
+services:
+  demo:
+    image: ${NETHRIC_REGISTRY:?}/nethric-demo:${NETHRIC_VERSION:?}
+    command: ["python", "scripts/demo_lab.py", "run", "--fresh", "--serve",
+              "--dir", "/var/lib/nethric/demo", "--host", "0.0.0.0"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    tmpfs: ["/tmp:size=256m,mode=1777", "/var/lib/nethric:size=512m,uid=10001,gid=10001"]
+    shm_size: "256m"
+    networks:
+      demo: {aliases: [backend]}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4).status == 200 else 1)"]
+      interval: 10s
+      timeout: 5s
+      retries: 60
+      start_period: 30s
+
+  demo-edge:
+    image: ${NETHRIC_REGISTRY:?}/nethric-edge:${NETHRIC_VERSION:?}
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    tmpfs: ["/tmp:size=64m", "/var/cache/nginx:size=64m"]
+    ports: ["${NETHRIC_BIND:-127.0.0.1}:${NETHRIC_DEMO_PORT:-9443}:8443"]
+    volumes: ["${NETHRIC_TLS_DIR:?}:/etc/nginx/tls:ro"]
+    depends_on: {demo: {condition: service_healthy}}
+    networks: [demo, demo-public]
+
+networks:
+  demo: {internal: true}
+  demo-public: {}

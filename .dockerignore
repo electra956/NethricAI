@@ -1,0 +1,21 @@
+# Keep build contexts small and free of local state or secrets.
+.git
+**/.venv
+**/node_modules
+**/__pycache__
+**/.mypy_cache
+**/.pytest_cache
+**/.ruff_cache
+**/dist
+site-build
+backend/demo_lab_data
+backend/evals/results
+**/*.db
+**/*.db-wal
+**/*.db-shm
+**/*.keys
+.env
+.env.*
+!.env.example
+deploy/.env.production
+deploy/secrets

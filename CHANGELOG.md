@@ -1,0 +1,33 @@
+# Changelog
+
+All notable changes. Versions follow semantic versioning while in 0.x: minor versions
+may change behaviour; every schema change ships with a migration and a downgrade.
+
+## [0.10.0rc1] - unreleased (release candidate)
+### Added
+- `nethric-ai` CLI (doctor, setup, start, stop, restart, status, logs, update, backup,
+  restore, support-bundle, config, uninstall, version), versioned compose profiles, an
+  isolated demo project, a first-run wizard, and release, SBOM, signing and provenance
+  pipelines.
+- Apache-2.0 `LICENSE` and `NOTICE`; `SECURITY.md`; `SUPPORT.md`.
+- Installation guide, generated CLI reference, website source, accessibility and
+  localization readiness, and the release-readiness report.
+### Changed
+- Images: OCI labels; non-root `/var/lib/nethric` for LangGraph checkpoints.
+- `scripts/demo_lab.py`: `--host` option for the containerized demo.
+
+## [0.9.0] - not released (Phase 9)
+### Security
+- Closed registration, login throttling, server-side session revocation, Strict/Secure
+  cookies and security headers.
+- Structural project guard on every project route.
+- Append-only audit table; persistent kill switch.
+- Production configuration guard; egress allow-list for model, embedding and trace data.
+- Contradictory evidence is recorded and refused, never merged away.
+- Dependency upgrades: cryptography 51.0.1 and pypdf 7.4.2 (advisories fixed).
+### Added
+- Operator CLI (`scripts/ops.py`), evaluation suites with owner-confirmed gates,
+  production container profiles, CI/CD with supply-chain checks.
+
+## [0.8.0] - not released (Phase 8)
+- Integrated dashboard, demo lab, DOCX reports, role management.

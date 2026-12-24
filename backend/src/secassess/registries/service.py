@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -32,7 +34,15 @@ def _utc(dt: datetime | None) -> str | None:
 
 
 def _repo_root() -> Path:
-    # backend/src/secassess/registries/service.py -> repo root is 4 parents up
+    """Directory holding the shipped ``prompts/`` and ``skills/``.
+
+    ``SECASSESS_ROOT_DIR`` wins (container images install the package non-editable, so
+    the source layout is not available). Otherwise: backend/src/secassess/registries/
+    service.py -> the repository root is 4 parents up.
+    """
+    env = os.environ.get("SECASSESS_ROOT_DIR")
+    if env:
+        return Path(env)
     return Path(__file__).resolve().parents[4]
 
 

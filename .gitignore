@@ -31,3 +31,7 @@ deploy/secrets/
 # Templates with placeholders only (never real values)
 !.env.example
 !deploy/.env.production.example
+
+# Phase 10: build outputs
+site-build/
+cli/dist/

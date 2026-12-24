@@ -53,6 +53,37 @@ jobs:
         if: always()
         with: {name: eval-results, path: eval-results/}
 
+  cli:
+    name: nethric-ai CLI (lint, types, tests, package)
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix: {python: ["3.10", "3.12", "3.13"]}
+    defaults: {run: {working-directory: cli}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with: {version: "${{ env.UV_VERSION }}", python-version: "${{ matrix.python }}"}
+      - run: uv sync --frozen
+      - run: uv run ruff check src tests
+      - run: uv run mypy
+      - run: uv run pytest -q
+      - run: uv build && uvx twine==6.1.0 check dist/*
+
+  e2e:
+    name: lifecycle on Docker (install, upgrade 0.8.0 -> HEAD, rollback, restore)
+    runs-on: ${{ matrix.os }}
+    needs: [backend, cli]
+    strategy:
+      matrix: {os: [ubuntu-24.04, ubuntu-22.04]}
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - uses: astral-sh/setup-uv@v6
+        with: {version: "${{ env.UV_VERSION }}", python-version: "3.12"}
+      - run: cd cli && uv build
+      - run: bash deploy/e2e/build-images.sh 0.10.0 0.8.0 483110b
+      - run: bash deploy/e2e/lifecycle.sh "$(ls cli/dist/*.whl)" 0.8.0 0.10.0
+
   frontend:
     runs-on: ubuntu-24.04
     defaults: {run: {working-directory: frontend}}

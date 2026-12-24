@@ -1,0 +1,20 @@
+Name,Version,License,Source,URL
+annotated-doc,0.0.7,MIT,License-Expression,https://github.com/fastapi/annotated-doc
+annotated-doc,0.0.7,MIT,License-Expression,https://github.com/fastapi/annotated-doc
+annotated-types,0.8.0,MIT,License-Expression,https://github.com/annotated-types/annotated-types
+cffi,2.1.1,MIT-0,License-Expression,https://cffi.readthedocs.io/
+colorama,0.4.6,BSD License,Classifier,https://github.com/tartley/colorama
+cryptography,51.0.1,Apache-2.0 OR BSD-3-Clause,License-Expression,https://cryptography.io/en/latest/changelog/
+markdown-it-py,4.4.0,MIT License,Classifier,https://markdown-it-py.readthedocs.io
+mdurl,0.1.2,MIT License,Classifier,https://github.com/executablebooks/mdurl
+pycparser,3.12,BSD-3-Clause,License-Expression,https://github.com/eliben/pycparser
+pycparser,3.12,BSD-3-Clause,License-Expression,https://github.com/eliben/pycparser
+pydantic,2.14.4,MIT,License-Expression,https://github.com/pydantic/pydantic
+pydantic-core,2.50.5,MIT,License-Expression,https://github.com/pydantic/pydantic
+pygments,2.21.1,BSD-2-Clause,License-Expression,https://pygments.org
+rich,15.0.0,MIT,License,https://rich.readthedocs.io/en/latest/
+shellingham,1.5.4,ISC License,License,https://github.com/sarugaku/shellingham
+typer,0.29.5,MIT,License-Expression,https://github.com/fastapi/typer
+typer,0.29.5,MIT,License-Expression,https://github.com/fastapi/typer
+typing-extensions,4.16.0,PSF-2.0,License-Expression,https://github.com/python/typing_extensions/issues
+typing-inspection,0.4.5,MIT,License-Expression,https://github.com/pydantic/typing-inspection

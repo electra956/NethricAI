@@ -60,9 +60,8 @@ services:
     # No published ports and no route to the internet: `data` and `app` are internal
     # networks. Optional external model/embedding/trace traffic goes only via egress-proxy.
     networks: [data, app]
-    pids_limit: 512
     deploy:
-      resources: {limits: {memory: 2g, cpus: "2"}}
+      resources: {limits: {memory: 2g, cpus: "2", pids: 512}}
 
   edge:
     <<: *hardening

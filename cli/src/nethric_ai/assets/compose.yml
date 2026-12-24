@@ -1,0 +1,109 @@
+# nethric-ai compose template, schema 1 (shipped with nethric-ai; rendered into
+# ~/.nethric-ai/compose by `nethric-ai setup`). Do not edit the rendered copy by hand:
+# `nethric-ai config set` and `nethric-ai update` re-render it.
+#
+# Core services run without a profile. Optional services are behind profiles:
+#   egress     allow-listed forward proxy for opted-in external model providers
+#   monitoring Prometheus with alert rules (metrics are token-protected)
+# The isolated demo is a *separate* compose project (demo.compose.yml).
+name: ${NETHRIC_PROJECT:-nethric}
+
+x-hardening: &hardening
+  read_only: true
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: ["ALL"]
+  tmpfs: ["/tmp:size=64m,mode=1777"]
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: {max-size: "20m", max-file: "5"}
+
+services:
+  postgres:
+    image: pgvector/pgvector:0.8.0-pg16
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?}
+      POSTGRES_USER: ${POSTGRES_USER:?}
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets: [postgres_password]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    networks: [data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    deploy:
+      resources: {limits: {memory: 2g}}
+
+  migrate:
+    <<: *hardening
+    restart: "no"
+    image: ${NETHRIC_REGISTRY:?}/nethric-backend:${NETHRIC_VERSION:?}
+    command: ["alembic", "upgrade", "head"]
+    env_file:  # secrets first, then settings (settings may blank a secret, e.g. metrics off)
+      - ${NETHRIC_SECRETS_DIR:?}/secrets.env
+      - backend.env
+    depends_on: {postgres: {condition: service_healthy}}
+    networks: [data]
+
+  backend:
+    <<: *hardening
+    image: ${NETHRIC_REGISTRY:?}/nethric-backend:${NETHRIC_VERSION:?}
+    env_file:  # secrets first, then settings (settings may blank a secret, e.g. metrics off)
+      - ${NETHRIC_SECRETS_DIR:?}/secrets.env
+      - backend.env
+    volumes: [appdata:/var/lib/nethric]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    networks: [data, app]
+    deploy:
+      resources: {limits: {memory: 2g, cpus: "2", pids: 512}}
+
+  edge:
+    <<: *hardening
+    image: ${NETHRIC_REGISTRY:?}/nethric-edge:${NETHRIC_VERSION:?}
+    tmpfs: ["/tmp:size=64m", "/var/cache/nginx:size=64m"]
+    ports:
+      - "${NETHRIC_BIND:-127.0.0.1}:${NETHRIC_HTTPS_PORT:-8443}:8443"
+      - "${NETHRIC_BIND:-127.0.0.1}:${NETHRIC_HTTP_PORT:-8080}:8080"
+    volumes:
+      - "${NETHRIC_TLS_DIR:?}:/etc/nginx/tls:ro"
+      - "./edge-redirect.inc:/etc/nginx/conf.d/redirect.inc:ro"  # HTTP -> HTTPS with port
+    depends_on:
+      backend: {condition: service_healthy}
+    networks: [app, public]
+
+  egress-proxy:
+    <<: *hardening
+    profiles: ["egress"]
+    image: ubuntu/squid:6.6-24.04_beta
+    read_only: false
+    volumes: ["./squid.conf:/etc/squid/squid.conf:ro"]
+    networks: [app, public]
+
+  prometheus:
+    <<: *hardening
+    profiles: ["monitoring"]
+    image: prom/prometheus:v2.55.1
+    read_only: false
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./alerts.yml:/etc/prometheus/alerts.yml:ro
+    secrets: [metrics_token]
+    networks: [app]
+
+networks:
+  data: {internal: true}
+  app: {internal: true}
+  public: {}
+
+volumes:
+  pgdata: {}
+  appdata: {}
+
+secrets:
+  postgres_password: {file: "${NETHRIC_SECRETS_DIR:?}/postgres_password"}
+  metrics_token: {file: "${NETHRIC_SECRETS_DIR:?}/metrics_token"}
