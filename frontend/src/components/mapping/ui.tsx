@@ -51,10 +51,11 @@ export const BasisBadge: React.FC<{ basis: Basis; title?: string | null }> = ({
   title,
 }) => (
   <span
-    title={title ?? undefined}
+    title={title ?? (basis === "inferred" ? "Hypothesis inferred from observations; needs verification" : undefined)}
     className={`inline-flex items-center rounded border px-1 py-0 text-[9px] uppercase tracking-wide ${BASIS_STYLE[basis]}`}
   >
-    {basis}
+    {/* Phase 10.6: inferred features are hypotheses until an analyst verifies them. */}
+    {basis === "inferred" ? "inferred · hypothesis" : basis}
   </span>
 );
 

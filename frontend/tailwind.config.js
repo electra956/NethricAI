@@ -32,10 +32,12 @@ export default {
           900: "#2f1d75",
           950: "#1b1045",
         },
+        // Phase 10.6 tokens: background #080B11, card #111823, border #243041;
+        // text #F1F5F9 (slate-100) and #94A3B8 (slate-400) are Tailwind's defaults.
         slate: {
-          800: "#1c1f26",
-          900: "#111318",
-          950: "#08090b",
+          800: "#243041",
+          900: "#111823",
+          950: "#080b11",
         },
         venom: "#00e5a0",
       },

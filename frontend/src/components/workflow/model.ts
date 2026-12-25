@@ -83,6 +83,9 @@ export interface Architecture {
 
 export type Tone = "gray" | "blue" | "violet" | "cyan" | "green" | "amber" | "red";
 
+// Phase 10.6 status colours: running purple, queued blue, completed green, waiting amber,
+// failed or blocked red, disabled gray. "cyan" is now used only for the experimental
+// maturity badge, so it never reads as a status.
 export const TONE_HEX: Record<Tone, string> = {
   gray: "#64748B",
   blue: "#38BDF8",
@@ -95,25 +98,25 @@ export const TONE_HEX: Record<Tone, string> = {
 
 export const STATUS_META: Record<AgentStatus, { label: string; tone: Tone }> = {
   idle: { label: "Idle", tone: "gray" },
-  queued: { label: "Queued", tone: "gray" },
+  queued: { label: "Queued", tone: "blue" },
   unavailable: { label: "Unavailable", tone: "gray" },
   skipped: { label: "Skipped", tone: "gray" },
   cancelled: { label: "Cancelled", tone: "gray" },
   ready: { label: "Ready", tone: "blue" },
   planning: { label: "Planning", tone: "violet" },
-  executing: { label: "Executing", tone: "cyan" },
+  executing: { label: "Running", tone: "violet" },
   completed: { label: "Completed", tone: "green" },
   awaiting_approval: { label: "Awaiting approval", tone: "amber" },
-  blocked: { label: "Blocked", tone: "amber" },
+  blocked: { label: "Blocked", tone: "red" },
   failed: { label: "Failed", tone: "red" },
   denied: { label: "Denied", tone: "red" },
 };
 
 export const MATURITY_META: Record<Maturity, { label: string; tone: Tone }> = {
   operational: { label: "Operational", tone: "green" },
-  experimental: { label: "Experimental", tone: "violet" },
+  experimental: { label: "Experimental", tone: "cyan" },
   planned: { label: "Planned", tone: "gray" },
-  disabled: { label: "Disabled", tone: "amber" },
+  disabled: { label: "Disabled", tone: "gray" },
   unavailable: { label: "Unavailable", tone: "gray" },
 };
 
@@ -255,7 +258,7 @@ export function formatClock(iso: string): string {
 export function overallStatus(s: WorkflowState): { status: AgentStatus; text: string } {
   const orch = s.nodes["orchestrator"];
   const anyActive = Object.values(s.nodes).some((n) => ACTIVE.has(n.status));
-  if (anyActive) return { status: "executing", text: "Executing" };
+  if (anyActive) return { status: "executing", text: "Running" };
   const awaiting = Object.values(s.nodes).some((n) => n.status === "awaiting_approval");
   if (awaiting) return { status: "awaiting_approval", text: "Awaiting human decision" };
   if (orch && orch.last) return { status: orch.status, text: statusText(orch) };

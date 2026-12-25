@@ -152,6 +152,7 @@ const Workspace: React.FC<{ project: Project | null; engagement: Engagement | nu
   const [groups, setGroups] = useState({ pipeline: true, support: true, specialist: true });
   const [onlyActive, setOnlyActive] = useState(false);
   const [feedFilter, setFeedFilter] = useState<string>("");
+  const [feedAgent, setFeedAgent] = useState<string>("");
   const [tab, setTab] = useState<Tab>("activity");
   const [runs, setRuns] = useState<RunRow[]>([]);
   const [runId, setRunId] = useState<string | null>(null);
@@ -329,7 +330,7 @@ const Workspace: React.FC<{ project: Project | null; engagement: Engagement | nu
         const color =
           e.kind === "feedback"
             ? act === "idle" ? "#475569" : TONE_HEX.amber
-            : act === "active" ? TONE_HEX.blue : act === "traversed" ? `${TONE_HEX.green}99` : "#334155";
+            : act === "active" ? TONE_HEX.violet : act === "traversed" ? `${TONE_HEX.green}99` : "#334155";
         return {
           id: e.id,
           source: e.source,
@@ -339,7 +340,7 @@ const Workspace: React.FC<{ project: Project | null; engagement: Engagement | nu
           animated: act === "active",
           label: e.label || undefined,
           labelStyle: { fill: "#94A3B8", fontSize: 10 },
-          labelBgStyle: { fill: "#0B0F19" },
+          labelBgStyle: { fill: "#080B11" },
           style: {
             stroke: color,
             strokeWidth: act === "active" ? 2.4 : act === "traversed" ? 1.8 : 1.1,
@@ -400,7 +401,7 @@ const Workspace: React.FC<{ project: Project | null; engagement: Engagement | nu
   useEffect(() => {
     const el = feedRef.current;
     if (el && stick.current) el.scrollTop = el.scrollHeight;
-  }, [feedLen, tab, feedFilter]);
+  }, [feedLen, tab, feedFilter, feedAgent]);
 
   /* --------------------------------------------------------------- render */
   if (!base || !engagement) {
@@ -431,7 +432,7 @@ const Workspace: React.FC<{ project: Project | null; engagement: Engagement | nu
   const sel = arch.nodes.find((n) => n.id === selected) ?? null;
   const selRt = sel ? view.nodes[sel.id] : null;
   const correlations = Array.from(new Set(live.feed.map((e) => e.correlation_id).filter((x): x is string => Boolean(x))));
-  const feed = view.feed.filter((e) => !feedFilter || e.correlation_id === feedFilter);
+  const feed = view.feed.filter((e) => (!feedFilter || e.correlation_id === feedFilter) && (!feedAgent || e.agent_id === feedAgent));
   const tabRows: Record<Tab, WorkflowEvent[]> = {
     activity: feed,
     errors: feed.filter((e) => e.status === "failed" || e.status === "denied" || e.error),
@@ -450,9 +451,9 @@ const Workspace: React.FC<{ project: Project | null; engagement: Engagement | nu
   const canCancel = runStatus !== null && !FINAL.has(runStatus);
 
   return (
-    <div ref={shell} className="flex flex-col bg-[#0B0F19] text-slate-100 lg:h-[calc(100vh-49px)] lg:min-h-[640px]" data-testid="live-workflow">
+    <div ref={shell} className="flex flex-col bg-[#080B11] text-slate-100 lg:h-[calc(100vh-98px)] lg:min-h-[640px]" data-testid="live-workflow">
       {/* ------------------------------------------------------------ toolbar */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-slate-800 bg-[#0E1420] px-3 py-2">
+      <div className="flex flex-wrap items-center gap-2 border-b border-slate-800 bg-[#0C121B] px-3 py-2">
         <div className="mr-2 min-w-0">
           <div className="truncate text-sm font-semibold text-white" title={engagement.name}>
             {engagement.name}
@@ -546,7 +547,7 @@ const Workspace: React.FC<{ project: Project | null; engagement: Engagement | nu
           <History className="h-3.5 w-3.5" />
           <strong>HISTORICAL REPLAY</strong>
           <span className="text-violet-200/80">Recorded events only. Nothing here is live and no controls act on the backend.</span>
-          <select className="rounded border border-violet-400/40 bg-[#0B0F19] px-1.5 py-0.5 text-xs" value={replayCorr}
+          <select className="rounded border border-violet-400/40 bg-[#080B11] px-1.5 py-0.5 text-xs" value={replayCorr}
             onChange={(e) => setReplayCorr(e.target.value)} aria-label="Replay scope">
             <option value="">Entire assessment</option>
             {correlations.map((c) => <option key={c} value={c}>{c.slice(0, 18)}…</option>)}
@@ -566,7 +567,7 @@ const Workspace: React.FC<{ project: Project | null; engagement: Engagement | nu
         </div>
       )}
       {mode === "architecture" && (
-        <div className="border-b border-slate-800 bg-[#131A26] px-3 py-1.5 text-[11px] text-slate-300">
+        <div className="border-b border-slate-800 bg-[#111823] px-3 py-1.5 text-[11px] text-slate-300">
           Architecture view: nodes show implementation maturity, not runtime status. {arch.notes.join(" ")} {arch.lab_validation.note}
         </div>
       )}
@@ -574,8 +575,8 @@ const Workspace: React.FC<{ project: Project | null; engagement: Engagement | nu
       {/* ------------------------------------------------------------ body */}
       <div className="grid grid-cols-1 lg:min-h-0 lg:flex-1 lg:grid-cols-[15rem_minmax(0,1fr)_21rem] lg:overflow-hidden">
         {/* left: registry + filters */}
-        <aside className="order-2 max-h-[50vh] space-y-3 overflow-y-auto border-r border-slate-800 bg-[#0E1420] p-3 lg:order-1 lg:max-h-none" aria-label="Agent registry">
-          <div className="space-y-1.5 rounded-xl border border-slate-800 bg-[#131A26] p-2.5 text-[11px]">
+        <aside className="order-2 max-h-[50vh] space-y-3 overflow-y-auto border-r border-slate-800 bg-[#0C121B] p-3 lg:order-1 lg:max-h-none" aria-label="Agent registry">
+          <div className="space-y-1.5 rounded-xl border border-slate-800 bg-[#111823] p-2.5 text-[11px]">
             <div className="font-semibold uppercase tracking-wider text-slate-400">Workflow filters</div>
             {(["pipeline", "specialist", "support"] as const).map((g) => (
               <label key={g} className="flex items-center gap-2 text-slate-200">
@@ -640,14 +641,14 @@ const Workspace: React.FC<{ project: Project | null; engagement: Engagement | nu
             elementsSelectable
             proOptions={{ hideAttribution: true }}
             colorMode="dark"
-            style={{ background: "#0B0F19" }}
+            style={{ background: "#080B11" }}
           >
             <Background variant={BackgroundVariant.Dots} gap={22} size={1} color="#1E293B" />
             <Controls showInteractive={false} />
             <MiniMap
               pannable
               zoomable
-              style={{ background: "#131A26" }}
+              style={{ background: "#111823" }}
               maskColor="rgba(11,15,25,0.7)"
               nodeColor={(n) => {
                 const d = n.data as AgentNodeData;
@@ -658,7 +659,7 @@ const Workspace: React.FC<{ project: Project | null; engagement: Engagement | nu
         </section>
 
         {/* right: details */}
-        <aside className="order-3 overflow-y-auto border-l border-slate-800 bg-[#0E1420] p-3" aria-label="Selected agent details">
+        <aside className="order-3 overflow-y-auto border-l border-slate-800 bg-[#0C121B] p-3" aria-label="Selected agent details">
           {sel && selRt ? (
             <DetailPanel node={sel} rt={selRt} feed={view.feed} run={mode === "live" ? run : null} mode={mode} />
           ) : (
@@ -668,7 +669,7 @@ const Workspace: React.FC<{ project: Project | null; engagement: Engagement | nu
       </div>
 
       {/* ------------------------------------------------------------ bottom */}
-      <section className="flex h-56 shrink-0 flex-col border-t border-slate-800 bg-[#0E1420]" aria-label="Execution feed">
+      <section className="flex h-56 shrink-0 flex-col border-t border-slate-800 bg-[#0C121B]" aria-label="Execution feed">
         <div className="flex flex-wrap items-center gap-1 border-b border-slate-800 px-3 py-1">
           {(["activity", "errors", "approvals", "audit"] as Tab[]).map((t) => (
             <button key={t} type="button" onClick={() => setTab(t)} aria-pressed={tab === t}
@@ -677,7 +678,12 @@ const Workspace: React.FC<{ project: Project | null; engagement: Engagement | nu
               <span className="ml-1 text-[10px] text-slate-500">{t === "approvals" ? pendingApprovals.length || tabRows[t].length : tabRows[t].length}</span>
             </button>
           ))}
-          <select className="ml-auto rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 text-[11px]" value={feedFilter}
+          <select className="ml-auto rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 text-[11px]" value={feedAgent}
+            onChange={(e) => setFeedAgent(e.target.value)} aria-label="Filter feed by agent">
+            <option value="">All agents</option>
+            {arch.nodes.map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}
+          </select>
+          <select className="rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 text-[11px]" value={feedFilter}
             onChange={(e) => setFeedFilter(e.target.value)} aria-label="Filter feed by run or wave">
             <option value="">All runs and waves</option>
             {correlations.map((c) => <option key={c} value={c}>{c.slice(0, 18)}…</option>)}
@@ -813,7 +819,7 @@ const DetailPanel: React.FC<{
           </div>
         </div>
       </div>
-      {node.maturity_note && <p className="rounded-lg border border-slate-800 bg-[#131A26] p-2 text-[11px] text-slate-300">{node.maturity_note}</p>}
+      {node.maturity_note && <p className="rounded-lg border border-slate-800 bg-[#111823] p-2 text-[11px] text-slate-300">{node.maturity_note}</p>}
       <Section title="Responsibility">{node.responsibility}</Section>
       <Section title="Execution statistics">
         <div className="grid grid-cols-2 gap-1">
@@ -927,7 +933,7 @@ const DetailPanel: React.FC<{
       <Section title="Implementation">
         {node.implementation.map((p) => <div key={p} className="truncate font-mono text-slate-400">{p}</div>)}
       </Section>
-      {ACTIVE.has(rt.status) && <p className="text-[10px] text-cyan-300">This node is running now.</p>}
+      {ACTIVE.has(rt.status) && <p className="text-[10px] text-violet-300">This node is running now.</p>}
     </div>
   );
 };

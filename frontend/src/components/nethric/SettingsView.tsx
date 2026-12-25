@@ -19,7 +19,9 @@ export const SettingsView: React.FC<{
   policy: PolicyStatus | null;
   onPolicyChanged: () => void;
   onProjectChanged: () => void;
-}> = ({ project, user, policy, onPolicyChanged, onProjectChanged }) => {
+  /** Phase 10.6: the Admin workspace shows model settings in their own tab. */
+  showModels?: boolean;
+}> = ({ project, user, policy, onPolicyChanged, onProjectChanged, showModels = true }) => {
   const isAdmin = user.roles.includes("admin");
   const users = useLoad<AdminUser[]>(
     () => (isAdmin ? apiFetch<AdminUser[]>("/api/v1/admin/users") : Promise.resolve([])),
@@ -191,11 +193,11 @@ export const SettingsView: React.FC<{
         </section>
       )}
 
-      {project ? (
+      {showModels && (project ? (
         <ModelSettingsView project={project} onChanged={onProjectChanged} />
       ) : (
         <p className="text-xs text-slate-400">Select a project to configure model providers.</p>
-      )}
+      ))}
     </div>
   );
 };

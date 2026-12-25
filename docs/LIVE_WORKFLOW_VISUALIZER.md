@@ -103,8 +103,11 @@ There are no non-functional buttons: a control that cannot act is disabled and s
 - Colour is never the only signal: status icon and text on nodes, registry and feed.
 - A polite live region announces the latest event.
 - Interactive elements are native buttons and inputs with labels.
-- Brand palette: background `#0B0F19`, cards `#131A26`, green `#00E5A0`, violet `#7D5CFF`,
-  blue `#38BDF8`, amber `#F59E0B`, red `#EF4444`; executing uses cyan `#22D3EE`.
+- Palette (updated in Phase 10.6, ADR-064): background `#080B11`, cards `#111823`. Status
+  colours: completed green `#00E5A0`, running (planning, executing) purple `#7D5CFF`,
+  queued and ready blue `#38BDF8`, awaiting approval amber `#F59E0B`, failed, denied and
+  blocked red `#EF4444`, inactive gray. Active edges are purple. Cyan `#22D3EE` now marks
+  only the experimental maturity badge.
 - Responsive: three columns on large screens. On small screens the diagram, registry and
   details stack and the page scrolls.
 

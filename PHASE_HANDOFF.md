@@ -1,6 +1,37 @@
 # Phase handoff
 
-## Current phase: 10.5 (Live Agentic Workflow Visualization): **acceptance criteria pass; not committed**
+## Current phase: 10.6 (Agentic Security Command Center and UI/UX Transformation): **acceptance criteria pass; not committed**
+Date: 2026-12-25.
+
+- **Acceptance:** all 10 criteria pass (`docs/acceptance/phase-10.6.md`).
+- **Scope:** frontend only (owner decision D2). No backend route, contract or migration changed.
+- **Docs:** `docs/COMMAND_CENTER.md` (audit, IA, components, API dependencies, gaps), ADR-064,
+  CHANGELOG, updated status colours in `LIVE_WORKFLOW_VISUALIZER.md` and `AGENT_EXECUTION_EVENTS.md`.
+- **Next phase:** Phase 11A must not start without owner approval.
+
+### Verification (real output)
+| Check | Result |
+|---|---|
+| Backend ruff / mypy / pytest | clean / clean / **328 passed** |
+| Frontend tsc / vitest / build | clean / **33 passed** / built |
+| Headless Chromium against the demo-lab backend | live stream equal to API seq; correct run status; demo 861/861 with 0 API writes; 0 console errors; no DOM secrets; no overflow at 1280/1440 px |
+
+### Delivered
+- Command Center (journey, compact workflow, run control, methodology waves, KPIs, severity,
+  scope, models, filterable feed), 7 workspaces with tabs, Agent Registry, Recon Intelligence,
+  agent detail drawer, step-level wizard validation, "inferred · hypothesis" labels.
+- Management demo: replay of a recorded lab run (`frontend/public/demo/recorded-lab-run.json`).
+- Status colours: running purple, queued blue, blocked red (ADR-064).
+- Screenshots: `docs/demo/command-center/` (12).
+
+### Open items
+- Production deployment (WSL, https://localhost:8443) still serves the pre-10.6 UI; rebuild the
+  edge image to include it.
+- Re-record the demo fixture if the workflow event contract changes.
+- Also uncommitted in this tree: login dev-prefill, autocomplete attributes and the
+  "Saved accounts" button (made before Phase 10.6 at the owner's request).
+
+## Previous phase: 10.5 (Live Agentic Workflow Visualization): **acceptance criteria pass; committed as 1dd7c98**
 Date: 2026-12-24.
 
 - **Acceptance:** all 11 criteria pass (`docs/acceptance/phase-10.5.md`).
@@ -36,7 +67,7 @@ Date: 2026-12-24.
 - The backend `.venv` was recreated (`uv sync --all-extras`) after a failed partial
   recreation during this phase.
 
-## Previous phase: 10 (Global Product Packaging & Distribution): **release candidate 0.10.0rc1; not published**
+## Earlier phase: 10 (Global Product Packaging & Distribution): **release candidate 0.10.0rc1; not published**
 Date: 2026-12-24.
 
 - **Acceptance:** clean install and compatible upgrade verified on real Docker; documents

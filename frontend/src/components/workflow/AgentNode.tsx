@@ -102,7 +102,7 @@ function AgentNodeImpl({ data }: NodeProps) {
   const label = archMode ? meta.label : rt.label && rt.label !== meta.label ? `${meta.label} · ${rt.label}` : meta.label;
   return (
     <div
-      className={`wf-node relative rounded-2xl border bg-[#131A26] text-left shadow-lg transition-[box-shadow,border-color] duration-500 ${
+      className={`wf-node relative rounded-2xl border bg-[#111823] text-left shadow-lg transition-[box-shadow,border-color] duration-500 ${
         selected ? "ring-2 ring-[#00E5A0]/70" : ""
       }`}
       style={{

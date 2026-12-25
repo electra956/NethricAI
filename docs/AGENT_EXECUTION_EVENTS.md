@@ -40,13 +40,14 @@ Colour is never the only signal: every status also has a text label and an icon.
 
 | Status | Colour | Meaning |
 |---|---|---|
-| `idle`, `queued`, `unavailable`, `skipped`, `cancelled` | Gray | No activity, waiting, not available, skipped or cancelled |
-| `ready` | Blue | Initialized (e.g. "Run initialized") |
-| `planning` | Violet | Rule-based planning or evaluation step |
-| `executing` | Cyan | An approved task is running |
+| `idle`, `unavailable`, `skipped`, `cancelled` | Gray | No activity, not available, skipped or cancelled |
+| `queued`, `ready` | Blue | Waiting to run, or initialized (e.g. "Run initialized") |
+| `planning`, `executing` (shown as "Running") | Purple | Rule-based planning, or an approved task is running |
 | `completed` | Green | Finished successfully |
-| `awaiting_approval`, `blocked` | Amber | Waiting for a human, paused, blocked, or inconclusive |
-| `failed`, `denied` | Red | Failed, timed out, invalid result, or denied by policy or a human |
+| `awaiting_approval` | Amber | Waiting for a human, or paused |
+| `blocked`, `failed`, `denied` | Red | Blocked or inconclusive, failed, timed out, invalid result, or denied by policy or a human |
+
+Colours follow ADR-064 (Phase 10.6); Phase 10.5 used cyan for executing and amber for blocked.
 
 ## Producers
 

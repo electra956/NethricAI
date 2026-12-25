@@ -3,6 +3,22 @@
 All notable changes. Versions follow semantic versioning while in 0.x: minor versions
 may change behaviour; every schema change ships with a migration and a downgrade.
 
+## [Phase 10.6] - unreleased (on top of 0.10.0rc1)
+### Added
+- Command Center home: assessment journey from recorded data, compact live agent workflow,
+  run control (start, pause, resume, stop), specialist-domain review waves, KPIs, findings by
+  severity, scope and model summaries, and a filterable live activity feed.
+- Seven workspaces with tabs (Command Center, Recon, Application Map, Agents, Findings &
+  Reports, Knowledge, Admin); every earlier screen is kept as a tab.
+- Agent Registry (read-only), Recon Intelligence tab, agent detail drawer.
+- Management demo: replay of a recorded isolated-lab run under a "SIMULATED DEMO" banner,
+  with no API calls (ADR-064).
+- Assessment wizard checks URLs and the authorization reference on the step where they are entered.
+### Changed
+- Status colours: running is purple, queued blue, blocked red; design tokens per the brief.
+- Inferred map features are labelled "inferred · hypothesis".
+- No backend changes.
+
 ## [Phase 10.5] - unreleased (on top of 0.10.0rc1)
 ### Added
 - Live Workflow visualizer (dashboard → Plan → Live Workflow): React Flow diagram driven by

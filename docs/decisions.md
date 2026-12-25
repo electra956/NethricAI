@@ -795,3 +795,26 @@ control.
 **Consequences:** history starts at migration 0009; the stream polls the database (0.4 s)
 and is not load-tested; capability enablement is still in-memory per process, so after a
 restart the architecture view shows capabilities as disabled.
+
+
+## ADR-064: Phase 10.6 Command Center: workspace navigation, status colours, recorded demo
+**Status:** accepted (owner decisions D1–D3, 2026-12-25).
+**Context:** the Phase 10.6 brief asks for a command-center experience, an agent registry, a
+recon workspace and a labelled management demo, without faking execution, models or findings.
+The audit (`docs/COMMAND_CENTER.md` §1) found that every area already had a working screen
+and backend route, while some brief items have no backend support (agent model calls,
+per-agent configuration, token usage, separate XSS/SQLi agents).
+**Decision:**
+- **Frontend only (D2).** No new backend route, contract or migration. Missing functionality is
+  labelled in the UI ("Rules · no model", "Not bound", "Not recorded", "Evidence gaps only",
+  "category, not a separate agent") and listed in `docs/COMMAND_CENTER.md` §6.
+- **Navigation:** 16 sidebar entries become 7 workspaces with tabs; no screen is removed.
+- **Status colours (D3):** running (planning, executing) is purple, queued is blue, blocked
+  is red (was amber); experimental maturity moves to cyan. Icons and text labels are kept.
+- **Management demo (D1):** replays a recorded real isolated-lab run from a static fixture
+  under a permanent "SIMULATED DEMO" banner; it never calls the API. Hand-scripted demo
+  events were rejected.
+- The wizard checks URLs and the authorization reference on the step where they are entered.
+  The backend remains the authority.
+**Consequences:** the demo fixture (436 KB) must be re-recorded if the event contract
+changes; the registry stays read-only until the backend has per-agent configuration.

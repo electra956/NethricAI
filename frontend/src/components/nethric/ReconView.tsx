@@ -12,10 +12,12 @@ const SCOPE_TONE: Record<string, "ok" | "warn" | "bad" | "muted"> = {
   out_of_scope: "bad",
 };
 
-export const ReconView: React.FC<{ project: Project | null; engagement: Engagement | null }> = ({
-  project,
-  engagement,
-}) => {
+export const ReconView: React.FC<{
+  project: Project | null;
+  engagement: Engagement | null;
+  /** Phase 10.6 Recon workspace tabs: show only the import form or only the observations. */
+  section?: "all" | "import" | "observations";
+}> = ({ project, engagement, section = "all" }) => {
   const base = project && engagement ? `/api/v1/projects/${project.id}/engagements/${engagement.id}` : null;
   const obs = useLoad<Observation[]>(
     () => (base ? apiFetch<Observation[]>(`${base}/recon/observations`) : Promise.resolve([])),
@@ -67,10 +69,13 @@ export const ReconView: React.FC<{ project: Project | null; engagement: Engageme
 
   return (
     <div className="space-y-5">
-      <PageHeader
-        title="Recon inventory"
-        subtitle="Approved inventory imports and analyst captures. Every row is an untrusted observation with provenance. Scope status is decided by the policy service, not by this page."
-      />
+      {section === "all" && (
+        <PageHeader
+          title="Recon inventory"
+          subtitle="Approved inventory imports and analyst captures. Every row is an untrusted observation with provenance. Scope status is decided by the policy service, not by this page."
+        />
+      )}
+      {section !== "observations" && (
       <form onSubmit={runImport} className="card space-y-3 p-5">
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-semibold text-white">Import an approved inventory export</h2>
@@ -95,7 +100,9 @@ export const ReconView: React.FC<{ project: Project | null; engagement: Engageme
         </div>
         {err && <ErrorState error={err} />}
       </form>
+      )}
 
+      {section !== "import" && (<>
       <div className="flex flex-wrap items-center gap-2">
         <input className="input !w-64" placeholder="Filter subject…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Filter" />
         {["all", "in_scope", "excluded", "boundary_denied"].map((s) => (
@@ -111,7 +118,7 @@ export const ReconView: React.FC<{ project: Project | null; engagement: Engageme
       </div>
 
       <Guard load={obs} empty={(d) => d.length === 0} emptyTitle="No observations yet"
-        emptyHint="Import an approved inventory export above, or capture pages in the Browser Workspace.">
+        emptyHint="Import an approved inventory export (Import Assets tab), or capture pages in the Browser tab.">
         {() => (
           <div className="card overflow-x-auto">
             <table className="w-full text-left text-xs">
@@ -152,6 +159,7 @@ export const ReconView: React.FC<{ project: Project | null; engagement: Engageme
           </div>
         )}
       </Guard>
+      </>)}
     </div>
   );
 };

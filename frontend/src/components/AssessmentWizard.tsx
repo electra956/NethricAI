@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { apiFetch, ApiError } from "../api.ts";
 import type { Engagement, Project } from "../types.ts";
+import { stepProblems } from "./wizardValidation.ts";
 
 interface Props {
   project: Project;
@@ -63,6 +64,15 @@ export const AssessmentWizard: React.FC<Props> = ({ project, onCreated, onCancel
   const [traceExportAllowed, setTraceExportAllowed] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  const problems = stepProblems({ targetUrl, authRef, approvedAssets, exclusions });
+  const blocking = (n: number): string[] => (n === 1 || n === 2 ? problems[n] : []);
+  // A later step can be opened only when every earlier step is valid.
+  const firstInvalidBefore = (n: number): number | null => {
+    for (let i = 1; i < n; i++) if (blocking(i).length) return i;
+    return null;
+  };
+  const allProblems = [...problems[1], ...problems[2]];
 
   const toggleCategory = (id: string) => {
     setCategories((prev) => (prev.includes(id) ? prev.filter((c) => c !== id) : [...prev, id]));
@@ -137,7 +147,7 @@ export const AssessmentWizard: React.FC<Props> = ({ project, onCreated, onCancel
             <button
               key={label}
               type="button"
-              onClick={() => setStep(n)}
+              onClick={() => setStep(firstInvalidBefore(n) ?? n)}
               className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-left text-xs font-medium transition ${
                 active
                   ? "border-cyan-500/60 bg-cyan-500/10 text-cyan-200"
@@ -422,6 +432,15 @@ export const AssessmentWizard: React.FC<Props> = ({ project, onCreated, onCancel
           </div>
         )}
 
+        {blocking(step).length > 0 && (
+          <ul className="space-y-1 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-100" role="alert" data-testid="wizard-problems">
+            {blocking(step).map((m) => <li key={m}>{m}</li>)}
+          </ul>
+        )}
+        {step === 4 && allProblems.length > 0 && (
+          <p className="text-xs text-amber-200" role="alert">Fix the problems on the earlier steps before saving.</p>
+        )}
+
         <div className="flex items-center justify-between border-t border-slate-800 pt-4">
           <button
             type="button"
@@ -435,6 +454,8 @@ export const AssessmentWizard: React.FC<Props> = ({ project, onCreated, onCancel
             <button
               type="button"
               className="btn-primary"
+              disabled={blocking(step).length > 0}
+              title={blocking(step).length ? "Fix the problems listed above first" : undefined}
               onClick={() => setStep((s) => Math.min(4, s + 1))}
             >
               Next <ArrowRight className="h-4 w-4" />
@@ -443,7 +464,7 @@ export const AssessmentWizard: React.FC<Props> = ({ project, onCreated, onCancel
             <button
               type="button"
               className="btn-primary"
-              disabled={busy || !authRef.trim() || categories.length === 0}
+              disabled={busy || allProblems.length > 0 || categories.length === 0}
               onClick={handleSubmit}
             >
               <CheckCircle2 className="h-4 w-4" />

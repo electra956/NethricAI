@@ -33,7 +33,7 @@ export function diagramSvg(
   const parts: string[] = [];
   parts.push(
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${minX} ${minY} ${w} ${h}" width="${w}" height="${h}" font-family="Inter, Segoe UI, sans-serif">`,
-    `<rect x="${minX}" y="${minY}" width="${w}" height="${h}" fill="#0B0F19"/>`,
+    `<rect x="${minX}" y="${minY}" width="${w}" height="${h}" fill="#080B11"/>`,
     `<text x="${minX + 24}" y="${minY + 40}" fill="#E2E8F0" font-size="22" font-weight="600">${esc(title)}</text>`,
   );
   for (const e of arch.edges) {
@@ -53,7 +53,7 @@ export function diagramSvg(
     if (!p || !rt) continue;
     const tone = TONE_HEX[STATUS_META[rt.status].tone];
     parts.push(
-      `<g><rect x="${p.x}" y="${p.y}" width="${NODE_W}" height="${NODE_H}" rx="14" fill="#131A26" stroke="${tone}" stroke-width="2"/>`,
+      `<g><rect x="${p.x}" y="${p.y}" width="${NODE_W}" height="${NODE_H}" rx="14" fill="#111823" stroke="${tone}" stroke-width="2"/>`,
       `<text x="${p.x + 16}" y="${p.y + 30}" fill="#F1F5F9" font-size="14" font-weight="600">${esc(clip(n.name, 30))}</text>`,
       `<text x="${p.x + 16}" y="${p.y + 54}" fill="${tone}" font-size="12">${esc(clip(statusText(rt), 36))}</text>`,
       `<text x="${p.x + 16}" y="${p.y + 76}" fill="#94A3B8" font-size="11">${esc(clip(rt.summary, 40))}</text>`,

@@ -37,6 +37,7 @@ nav:
       - Workflow architecture: WORKFLOW_ARCHITECTURE.md
       - Live workflow visualizer: LIVE_WORKFLOW_VISUALIZER.md
       - Agent execution events: AGENT_EXECUTION_EVENTS.md
+      - Command Center (Phase 10.6): COMMAND_CENTER.md
       - Decisions (ADRs): decisions.md
       - Roadmap: roadmap.md
       - Release readiness: release-readiness.md
