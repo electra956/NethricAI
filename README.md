@@ -20,8 +20,8 @@ deterministic governance engine decides; humans confirm.
 
 > **Status: release candidate 0.10.0rc1.** It is **not** published to PyPI or GHCR, and it
 > is **not** production-ready for client engagements. An independent security review and
-> other blockers are open; see [Release readiness](docs/release-readiness.md). The CI
-> badge shows a status only once the workflows have run on GitHub.
+> other blockers are open; see [Release readiness](docs/release-readiness.md). CI runs on
+> every push to `main`; all 12 jobs passed on commit `3c22c8f` (2026-12-25).
 
 ---
 
@@ -168,6 +168,15 @@ Legend: ✅ implemented and tested · 🧪 experimental (implemented, not exerci
 | Audit logging | ✅ | Signed hash chain, append-only at database level, exportable |
 | Kill switch | ✅ | Persists across restarts; released only offline |
 | MFA / SSO for platform users | 🗺️ | Not implemented |
+
+### F. Dashboard and visualization
+| Feature | Status | Notes |
+|---|---|---|
+| Command Center | ✅ | Assessment journey from recorded data, run control (start, pause, resume, stop), specialist-domain review waves, KPIs, findings by severity, filterable live activity feed |
+| Live agent workflow | ✅ | React Flow diagram driven by real execution events over Server-Sent Events; edges animate only on recorded transitions; architecture, live and replay modes |
+| Agent registry | ✅ | All 30 components with maturity, capability state, prompt and SKILL.md bindings, permissions and last result (read-only) |
+| Management demo | ✅ | Replay of a recorded isolated-lab run under a permanent "SIMULATED DEMO" banner; makes no API calls |
+| Seven workspaces | ✅ | Command Center, Recon, Application Map, Agents, Findings & Reports, Knowledge, Admin |
 
 ---
 
@@ -354,7 +363,8 @@ Versions are those locked or installed in this repository.
 | Frontend | React · TypeScript · Vite · Tailwind CSS · React Flow (`@xyflow/react`) | 18.3.1 · 5.9.3 · 6.4.6 · 3.4.19 · 12.12.1 |
 | CLI | Typer | 0.29.x (`>=0.15,<1`) |
 | Packaging / deploy | uv · Docker · Docker Compose · nginx (unprivileged) | uv 0.13.16; tested with Docker 29.1.3, Compose 2.40.3 |
-| CI/CD | GitHub Actions (configured, not yet run) | `.github/workflows/` |
+| CI/CD | GitHub Actions: tests, SAST, SCA, secret scan, SBOM and licenses, image build + Trivy scan, Docker lifecycle | `.github/workflows/`; all jobs pass |
+| Container bases | `python:3.12.16-slim-bookworm` (API) · `nginxinc/nginx-unprivileged:1.31.7-alpine` (edge) | 0 fixable HIGH/CRITICAL findings (Trivy) |
 
 Redis is **not** used.
 
@@ -462,12 +472,12 @@ npm run dev        # http://127.0.0.1:5173, proxies /api and /health to :8000
 | Setting | Where | Default |
 |---|---|---|
 | Administrator | `nethric-ai setup` (step 1) or `SECASSESS_BOOTSTRAP_ADMIN_*`; the first registered account otherwise | Registration closes after the first admin |
-| LLM provider, API key, model | Dashboard → **Settings → Model settings**, per project; the key is stored in the encrypted vault | None |
+| LLM provider, API key, model | Dashboard → **Admin → Models**, per project; the key is stored in the encrypted vault | None |
 | External processing | Per project ("External LLM: Blocked/Allowed") **and**, in production, `SECASSESS_ALLOWED_EGRESS_HOSTS` | Blocked |
 | Embeddings | `SECASSESS_EMBEDDING_PROVIDER` = `local` / `ollama` / `openai_compatible` | `local` (deterministic, offline) |
-| Knowledge | Dashboard → **Knowledge Hub**: collections, uploads, approval, agent assignment | — |
-| Assessment scope | Dashboard → **New Assessment** wizard (target, exclusions, environment, task categories, budget) | — |
-| Capabilities | Dashboard → **Settings → Capabilities** (admin enables each one) | All disabled |
+| Knowledge | Dashboard → **Knowledge**: collections, uploads, approval, agent assignment | — |
+| Assessment scope | Dashboard top bar → **New assessment** wizard (target, exclusions, environment, task categories, budget); URLs are checked on each step | — |
+| Capabilities | Dashboard → **Admin → Users & policy** (admin enables each one) | All disabled |
 | Workers | `SECASSESS_WORKERS_ENABLED` (+ `SECASSESS_WORKERS_ACKNOWLEDGED` in production) | `false` |
 | Observability | `SECASSESS_METRICS_TOKEN` (enables `/metrics`); `SECASSESS_TRACE_EXPORT=langsmith` (also needs engagement consent) | Off |
 
@@ -575,27 +585,28 @@ The throwaway demo password is printed by the script and documented in `DEMO_GUI
 
 | Step | Where in the dashboard |
 |---|---|
-| Model configuration (optional; not used by the agents) | Settings → Model settings |
-| Authorized assessment | New Assessment (the demo creates "Acme Demo Portal", isolated lab) |
-| Recon modules | Recon (import) · Agent Control Center (orchestrator sources) |
-| Browser authentication | Browser Workspace (session request → approval → login + MFA) |
-| Feature graph | Application Map |
-| Test cases | Test Cases (with knowledge citations) |
-| Evidence and findings | Evidence · Findings (verification checks, audit, review) |
-| Report export | Reports → Generate DOCX → Validate → Download |
+| Journey, run control, live workflow and feed | Command Center (also **Management demo**: a labelled replay of a recorded lab run) |
+| Model configuration (optional; not used by the agents) | Admin → Models |
+| Authorized assessment | New assessment (the demo creates "Acme Demo Portal", isolated lab) |
+| Recon modules | Recon → Intelligence · Import Assets · Command Center (orchestrator run) |
+| Browser authentication | Recon → Browser (session request → approval → login + MFA) |
+| Feature graph | Application Map (inferred features are labelled as hypotheses) |
+| Agents | Agents → Live Workflow · Registry · Runs & approvals · Test cases |
+| Evidence and findings | Findings & Reports → Findings · Evidence (verification checks, audit, review) |
+| Report export | Findings & Reports → Reports → Generate DOCX → Validate → Download |
 
-Screenshots from the demo (simulated target):
+Screenshots from the demo (simulated target, Phase 10.6):
 
-| Overview | Application map |
+| Command Center | Management demo (recorded replay) |
 |---|---|
-| ![Overview](docs/demo/01_overview.png) | ![Application map](docs/demo/04_application_map.png) |
-| **Agent Control Center** | **Findings** |
-| ![Agent Control Center](docs/demo/08_agent_control_center.png) | ![Findings](docs/demo/09_findings.png) |
+| ![Command Center](docs/demo/command-center/01_command_center_live.png) | ![Management demo](docs/demo/command-center/04_management_demo_replay.png) |
+| **Live workflow** | **Agent registry** |
+| ![Live workflow](docs/demo/command-center/09_live_workflow.png) | ![Agent registry](docs/demo/command-center/08_agent_registry.png) |
+| **Recon intelligence** | **Findings** |
+| ![Recon intelligence](docs/demo/command-center/06_recon_intelligence.png) | ![Findings](docs/demo/command-center/10_findings.png) |
 
-![Reports](docs/demo/12_reports.png)
-
-The screenshots were captured during Phase 8, before the Phase 9 and 10 changes to the
-Settings view; the views shown are otherwise current.
+More in [docs/demo/command-center/](docs/demo/command-center/) and
+[docs/COMMAND_CENTER.md](docs/COMMAND_CENTER.md).
 
 ---
 
@@ -656,11 +667,11 @@ NethricAI/
 │   │   ├── storage/         SQLAlchemy models, repositories, audit sink, vault
 │   │   ├── ops/             Backup, verification, retention, audit export
 │   │   └── labs/            Simulated demo application, ground truth, demo workflow
-│   ├── alembic/             Database migrations (0001–0008)
+│   ├── alembic/             Database migrations (0001–0009)
 │   ├── evals/               Reproducible evaluation suites and thresholds
 │   ├── scripts/             demo_lab.py, ops.py and seed/demo scripts
-│   └── tests/               319 backend tests
-├── frontend/                React + Vite + Tailwind dashboard
+│   └── tests/               328 backend tests
+├── frontend/                React + Vite + Tailwind dashboard (Command Center, workspaces, Vitest tests)
 ├── cli/                     `nethric-ai` CLI (Typer) with compose assets and tests
 ├── deploy/                  Production Dockerfiles, compose profile, nginx, e2e scripts
 ├── prompts/                 Reviewed system prompts
@@ -736,7 +747,8 @@ Nethric AI does **not** claim immunity to hallucinations or vulnerabilities. Det
 
 | What | Command | Latest measured result |
 |---|---|---|
-| Backend unit, integration, security-regression tests | `cd backend && uv run pytest` | 319 passed |
+| Backend unit, integration, security-regression tests | `cd backend && uv run pytest` | 328 passed |
+| Frontend unit tests and type check | `cd frontend && npm test && npx tsc --noEmit` | 33 passed · clean |
 | CLI tests (consent, ports, docs-vs-CLI) | `cd cli && uv run pytest` | 32 passed, 1 skipped |
 | End-to-end lifecycle on Docker | `bash deploy/e2e/lifecycle.sh <wheel> 0.8.0 0.10.0` | 41 passed, 0 failed ([evidence](docs/release-evidence/e2e-lifecycle-0.10.0rc1.txt)) |
 | Agent, RAG, mapping and governance evaluations | `cd backend && PYTHONPATH=. uv run python -m evals.run` | 17/17 mandatory gates pass |
@@ -763,6 +775,8 @@ been measured.
 | 8 | Dashboard and reporting | ✅ Complete |
 | 9 | Enterprise security and evaluations | 🟣 Release candidate: gates pass; production readiness not claimed |
 | 10 | Global product distribution | 🟣 Release candidate 0.10.0rc1: tested locally, unpublished |
+| 10.5 | Live agentic workflow visualization | ✅ Complete |
+| 10.6 | Agentic Security Command Center and UI/UX | ✅ Complete (frontend only) |
 | 11 | Product validation and stabilization | 🗺️ Planned |
 | 12 | Performance optimization | 🗺️ Planned |
 | 13 | Independent security assurance | 🗺️ Planned |
