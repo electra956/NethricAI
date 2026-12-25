@@ -340,7 +340,7 @@ const Workspace: React.FC<{ project: Project | null; engagement: Engagement | nu
           animated: act === "active",
           label: e.label || undefined,
           labelStyle: { fill: "#94A3B8", fontSize: 10 },
-          labelBgStyle: { fill: "#080B11" },
+          labelBgStyle: { fill: "#030712" },
           style: {
             stroke: color,
             strokeWidth: act === "active" ? 2.4 : act === "traversed" ? 1.8 : 1.1,
@@ -451,9 +451,9 @@ const Workspace: React.FC<{ project: Project | null; engagement: Engagement | nu
   const canCancel = runStatus !== null && !FINAL.has(runStatus);
 
   return (
-    <div ref={shell} className="flex flex-col bg-[#080B11] text-slate-100 lg:h-[calc(100vh-98px)] lg:min-h-[640px]" data-testid="live-workflow">
+    <div ref={shell} className="flex flex-col bg-[#030712] text-slate-100 lg:h-[calc(100vh-98px)] lg:min-h-[640px]" data-testid="live-workflow">
       {/* ------------------------------------------------------------ toolbar */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-slate-800 bg-[#0C121B] px-3 py-2">
+      <div className="flex flex-wrap items-center gap-2 border-b border-slate-800 bg-[#090D16] px-3 py-2">
         <div className="mr-2 min-w-0">
           <div className="truncate text-sm font-semibold text-white" title={engagement.name}>
             {engagement.name}
@@ -481,7 +481,7 @@ const Workspace: React.FC<{ project: Project | null; engagement: Engagement | nu
                 setPlaying(false);
               }}
               className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium ${
-                mode === m ? "bg-[#00E5A0]/15 text-[#00E5A0]" : "text-slate-300 hover:text-white"
+                mode === m ? "bg-[#00F2FE]/15 text-[#00F2FE]" : "text-slate-300 hover:text-white"
               }`}
             >
               {icon}
@@ -543,11 +543,11 @@ const Workspace: React.FC<{ project: Project | null; engagement: Engagement | nu
         </div>
       )}
       {mode === "replay" && (
-        <div className="flex flex-wrap items-center gap-2 border-b border-violet-500/40 bg-[#7D5CFF]/15 px-3 py-1.5 text-xs text-violet-100" data-testid="replay-banner">
+        <div className="flex flex-wrap items-center gap-2 border-b border-violet-500/40 bg-[#8B5CF6]/15 px-3 py-1.5 text-xs text-violet-100" data-testid="replay-banner">
           <History className="h-3.5 w-3.5" />
           <strong>HISTORICAL REPLAY</strong>
           <span className="text-violet-200/80">Recorded events only. Nothing here is live and no controls act on the backend.</span>
-          <select className="rounded border border-violet-400/40 bg-[#080B11] px-1.5 py-0.5 text-xs" value={replayCorr}
+          <select className="rounded border border-violet-400/40 bg-[#030712] px-1.5 py-0.5 text-xs" value={replayCorr}
             onChange={(e) => setReplayCorr(e.target.value)} aria-label="Replay scope">
             <option value="">Entire assessment</option>
             {correlations.map((c) => <option key={c} value={c}>{c.slice(0, 18)}…</option>)}
@@ -560,14 +560,14 @@ const Workspace: React.FC<{ project: Project | null; engagement: Engagement | nu
             <ToolButton onClick={() => setReplayIdx((i) => Math.min(replayEvents.length, i + 1))} title="Step forward"><StepForward className="h-3.5 w-3.5" /></ToolButton>
             <ToolButton onClick={() => setSpeed((s) => (s >= 8 ? 1 : s * 2))} title="Playback speed"><FastForward className="h-3.5 w-3.5" /> {speed}×</ToolButton>
             <input type="range" min={0} max={replayEvents.length} value={replayIdx} onChange={(e) => setReplayIdx(Number(e.target.value))}
-              aria-label="Replay position" className="w-40 accent-[#7D5CFF]" />
+              aria-label="Replay position" className="w-40 accent-[#8B5CF6]" />
             <span className="font-mono">{replayIdx}/{replayEvents.length}</span>
             {replayEvents[replayIdx - 1] && <span className="font-mono text-violet-200/80">{formatClock(replayEvents[replayIdx - 1].at)}</span>}
           </div>
         </div>
       )}
       {mode === "architecture" && (
-        <div className="border-b border-slate-800 bg-[#111823] px-3 py-1.5 text-[11px] text-slate-300">
+        <div className="border-b border-slate-800 bg-[#0F172A] px-3 py-1.5 text-[11px] text-slate-300">
           Architecture view: nodes show implementation maturity, not runtime status. {arch.notes.join(" ")} {arch.lab_validation.note}
         </div>
       )}
@@ -575,8 +575,8 @@ const Workspace: React.FC<{ project: Project | null; engagement: Engagement | nu
       {/* ------------------------------------------------------------ body */}
       <div className="grid grid-cols-1 lg:min-h-0 lg:flex-1 lg:grid-cols-[15rem_minmax(0,1fr)_21rem] lg:overflow-hidden">
         {/* left: registry + filters */}
-        <aside className="order-2 max-h-[50vh] space-y-3 overflow-y-auto border-r border-slate-800 bg-[#0C121B] p-3 lg:order-1 lg:max-h-none" aria-label="Agent registry">
-          <div className="space-y-1.5 rounded-xl border border-slate-800 bg-[#111823] p-2.5 text-[11px]">
+        <aside className="order-2 max-h-[50vh] space-y-3 overflow-y-auto border-r border-slate-800 bg-[#090D16] p-3 lg:order-1 lg:max-h-none" aria-label="Agent registry">
+          <div className="space-y-1.5 rounded-xl border border-slate-800 bg-[#0F172A] p-2.5 text-[11px]">
             <div className="font-semibold uppercase tracking-wider text-slate-400">Workflow filters</div>
             {(["pipeline", "specialist", "support"] as const).map((g) => (
               <label key={g} className="flex items-center gap-2 text-slate-200">
@@ -606,7 +606,7 @@ const Workspace: React.FC<{ project: Project | null; engagement: Engagement | nu
                           if (p) flow.setCenter(p.x + 125, p.y + NODE_H / 2, { zoom: 0.9, duration: 400 });
                         }}
                         className={`flex w-full items-center gap-2 rounded-lg px-2 py-1 text-left text-[11px] ${
-                          selected === n.id ? "bg-[#00E5A0]/10 text-white" : "text-slate-300 hover:bg-slate-800/70"
+                          selected === n.id ? "bg-[#00F2FE]/10 text-white" : "text-slate-300 hover:bg-slate-800/70"
                         }`}
                       >
                         <AgentIcon icon={n.icon} className="h-3.5 w-3.5 shrink-0 text-slate-400" />
@@ -641,14 +641,14 @@ const Workspace: React.FC<{ project: Project | null; engagement: Engagement | nu
             elementsSelectable
             proOptions={{ hideAttribution: true }}
             colorMode="dark"
-            style={{ background: "#080B11" }}
+            style={{ background: "#030712" }}
           >
             <Background variant={BackgroundVariant.Dots} gap={22} size={1} color="#1E293B" />
             <Controls showInteractive={false} />
             <MiniMap
               pannable
               zoomable
-              style={{ background: "#111823" }}
+              style={{ background: "#0F172A" }}
               maskColor="rgba(11,15,25,0.7)"
               nodeColor={(n) => {
                 const d = n.data as AgentNodeData;
@@ -659,7 +659,7 @@ const Workspace: React.FC<{ project: Project | null; engagement: Engagement | nu
         </section>
 
         {/* right: details */}
-        <aside className="order-3 overflow-y-auto border-l border-slate-800 bg-[#0C121B] p-3" aria-label="Selected agent details">
+        <aside className="order-3 overflow-y-auto border-l border-slate-800 bg-[#090D16] p-3" aria-label="Selected agent details">
           {sel && selRt ? (
             <DetailPanel node={sel} rt={selRt} feed={view.feed} run={mode === "live" ? run : null} mode={mode} />
           ) : (
@@ -669,7 +669,7 @@ const Workspace: React.FC<{ project: Project | null; engagement: Engagement | nu
       </div>
 
       {/* ------------------------------------------------------------ bottom */}
-      <section className="flex h-56 shrink-0 flex-col border-t border-slate-800 bg-[#0C121B]" aria-label="Execution feed">
+      <section className="flex h-56 shrink-0 flex-col border-t border-slate-800 bg-[#090D16]" aria-label="Execution feed">
         <div className="flex flex-wrap items-center gap-1 border-b border-slate-800 px-3 py-1">
           {(["activity", "errors", "approvals", "audit"] as Tab[]).map((t) => (
             <button key={t} type="button" onClick={() => setTab(t)} aria-pressed={tab === t}
@@ -819,7 +819,7 @@ const DetailPanel: React.FC<{
           </div>
         </div>
       </div>
-      {node.maturity_note && <p className="rounded-lg border border-slate-800 bg-[#111823] p-2 text-[11px] text-slate-300">{node.maturity_note}</p>}
+      {node.maturity_note && <p className="rounded-lg border border-slate-800 bg-[#0F172A] p-2 text-[11px] text-slate-300">{node.maturity_note}</p>}
       <Section title="Responsibility">{node.responsibility}</Section>
       <Section title="Execution statistics">
         <div className="grid grid-cols-2 gap-1">

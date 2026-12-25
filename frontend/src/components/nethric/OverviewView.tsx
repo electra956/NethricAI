@@ -233,7 +233,7 @@ const StatusTile: React.FC<{ label: string; value: string; ok?: boolean; neutral
     <span
       aria-hidden
       className={`h-2.5 w-2.5 rounded-full ${
-        ok === undefined ? "bg-slate-600" : neutral ? "bg-violet-400" : ok ? "bg-cyan-400 shadow-[0_0_8px_#00e5a0]" : "bg-rose-400"
+        ok === undefined ? "bg-slate-600" : neutral ? "bg-violet-400" : ok ? "bg-cyan-400 shadow-[0_0_8px_#00f2fe]" : "bg-rose-400"
       }`}
     />
   </div>

@@ -165,20 +165,25 @@ The project and assessment selectors and a **New assessment** button sit in the 
 
 ## 8. Design system
 
-- **Tokens:** background `#080B11`, card `#111823`, border `#243041`, text `#F1F5F9` and
-  `#94A3B8`, accent `#00E5A0`, reasoning accent `#7D5CFF`. Mapped onto Tailwind's slate scale.
+- **Tokens (brand site palette, from `https://nethricai.com/` `css/styles.css`):**
+  background `#030712`, surfaces `#090D16` / `#0F172A` / `#1E293B`, text `#F8FAFC` and
+  `#94A3B8`, primary accent cyan `#00F2FE`, green `#00E5A0`, violet `#8B5CF6`, critical
+  `#F43F5E`, warning `#EAB308`. Primary buttons use the site's cyan → green gradient with
+  `#04120D` text. The cyan accent is mapped onto Tailwind's `cyan` scale; slate 900/800/700
+  are Tailwind's defaults, which equal the site's values. The site's Plus Jakarta Sans is
+  used when installed locally; no web font is downloaded.
 - **Status colours:**
 
   | Colour | Statuses |
   |---|---|
   | Green | Completed |
-  | **Purple** | Running (planning, executing); was cyan in Phase 10.5 |
+  | **Purple** `#8B5CF6` | Running (planning, executing); was cyan in Phase 10.5 |
   | **Blue** | Queued, ready |
-  | Amber | Awaiting approval |
-  | Red | Failed, denied, **blocked**; blocked was amber in Phase 10.5 |
+  | Amber `#EAB308` | Awaiting approval |
+  | Red `#F43F5E` | Failed, denied, **blocked**; blocked was amber in Phase 10.5 |
   | Gray | Idle, disabled, unavailable, skipped, cancelled |
 
-  The experimental maturity badge uses cyan so it never reads as a status. Every status
+  The experimental maturity badge uses cyan `#06B6D4` so it never reads as a status. Every status
   keeps its icon and text label.
 - **Density:** 11–13 px text in tables and feeds, 12–16 px card padding, no hero sections.
 

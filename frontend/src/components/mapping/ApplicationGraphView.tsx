@@ -44,13 +44,13 @@ const KIND_COLOR: Record<string, string> = {
 
 const BASIS_BORDER: Record<string, string> = {
   observed: "2px solid #10b981",
-  inferred: "2px dashed #f59e0b",
+  inferred: "2px dashed #eab308",
   analyst: "2px solid #8b5cf6",
 };
 
 const EDGE_COLOR: Record<string, string> = {
   observed: "#64748b",
-  inferred: "#f59e0b",
+  inferred: "#eab308",
   analyst: "#8b5cf6",
 };
 
@@ -125,7 +125,7 @@ export const ApplicationGraphView: React.FC<Props> = ({
         style: {
           background: KIND_COLOR[n.kind] ?? "#334155",
           color: "#f1f5f9",
-          border: n.id === selectedFeatureId ? "3px solid #22d3ee" : BASIS_BORDER[n.basis],
+          border: n.id === selectedFeatureId ? "3px solid #00f2fe" : BASIS_BORDER[n.basis],
           borderRadius: 8,
           fontSize: 10,
           width: 180,

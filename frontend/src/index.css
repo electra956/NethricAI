@@ -4,7 +4,7 @@
 
 @layer base {
   body {
-    @apply bg-slate-950 text-slate-100;
+    @apply bg-slate-950 text-slate-50;
   }
 }
 
@@ -16,8 +16,16 @@
   @apply w-full rounded-lg border border-slate-700/80 bg-slate-950/80 px-3 py-2 text-sm text-slate-100 placeholder-slate-500 focus:border-cyan-500 focus:outline-none focus:ring-1 focus:ring-cyan-500;
 }
 
+/* Primary button as on nethricai.com: cyan → green gradient, near-black text. */
 .btn-primary {
-  @apply inline-flex items-center justify-center gap-2 rounded-lg bg-cyan-500 px-4 py-2 text-sm font-medium text-slate-950 transition hover:bg-cyan-400 disabled:cursor-not-allowed disabled:opacity-50;
+  @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50;
+  background: linear-gradient(180deg, #00f2fe, #00e5a0);
+  color: #04120d;
+  box-shadow: 0 6px 22px -6px rgba(0, 229, 160, 0.5);
+}
+.btn-primary:not(:disabled):hover {
+  filter: brightness(1.06);
+  box-shadow: 0 12px 32px -8px rgba(0, 229, 160, 0.6);
 }
 
 .btn-secondary {

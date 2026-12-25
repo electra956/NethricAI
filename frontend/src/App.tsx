@@ -95,11 +95,19 @@ const NAV: Array<{ id: Workspace; label: string; icon: React.ReactNode; hint: st
   { id: "admin", label: "Admin", icon: <Settings className="h-4 w-4" />, hint: "Models, users, policy, audit" },
 ];
 
+// Brand mark in the nethricai.com logo colours: cyan → violet → green "N".
 const NethricMark: React.FC = () => (
   <svg viewBox="0 0 32 32" className="h-8 w-8" aria-hidden>
-    <rect width="32" height="32" rx="8" fill="#111823" stroke="#00e5a0" strokeOpacity="0.45" />
-    <path d="M9 23V9l14 14V9" fill="none" stroke="#00e5a0" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
-    <circle cx="23" cy="9" r="2.2" fill="#7d5cff" />
+    <defs>
+      <linearGradient id="nm-n" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stopColor="#00f2fe" />
+        <stop offset="50%" stopColor="#8b5cf6" />
+        <stop offset="100%" stopColor="#00e5a0" />
+      </linearGradient>
+    </defs>
+    <rect width="32" height="32" rx="8" fill="#0F172A" stroke="#00f2fe" strokeOpacity="0.35" />
+    <path d="M9 23V9l14 14V9" fill="none" stroke="url(#nm-n)" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+    <circle cx="23" cy="9" r="2.2" fill="#00f2fe" />
   </svg>
 );
 
@@ -223,7 +231,7 @@ export default function App() {
 
   return (
     <div className="flex min-h-screen bg-slate-950 text-slate-100">
-      <aside className="flex w-56 shrink-0 flex-col border-r border-slate-800 bg-[#060910] p-3">
+      <aside className="flex w-56 shrink-0 flex-col border-r border-slate-800 bg-[#090d16] p-3">
         <div className="mb-5 flex items-center gap-2.5 px-2 pt-1">
           <NethricMark />
           <div>
@@ -243,7 +251,7 @@ export default function App() {
               aria-current={ws === item.id && !wizard ? "page" : undefined}
               className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium transition ${
                 ws === item.id && !wizard
-                  ? "bg-cyan-400/10 text-cyan-300 shadow-[inset_2px_0_0_#00e5a0]"
+                  ? "bg-cyan-400/10 text-cyan-300 shadow-[inset_2px_0_0_#00f2fe]"
                   : "text-slate-400 hover:bg-slate-900 hover:text-slate-100"
               }`}
             >

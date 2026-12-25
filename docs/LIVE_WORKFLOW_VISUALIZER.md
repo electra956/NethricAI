@@ -103,11 +103,12 @@ There are no non-functional buttons: a control that cannot act is disabled and s
 - Colour is never the only signal: status icon and text on nodes, registry and feed.
 - A polite live region announces the latest event.
 - Interactive elements are native buttons and inputs with labels.
-- Palette (updated in Phase 10.6, ADR-064): background `#080B11`, cards `#111823`. Status
-  colours: completed green `#00E5A0`, running (planning, executing) purple `#7D5CFF`,
-  queued and ready blue `#38BDF8`, awaiting approval amber `#F59E0B`, failed, denied and
-  blocked red `#EF4444`, inactive gray. Active edges are purple. Cyan `#22D3EE` now marks
-  only the experimental maturity badge.
+- Palette (Phase 10.6, ADR-064; brand colours from nethricai.com): background `#030712`,
+  panels `#090D16`, cards `#0F172A`, accent cyan `#00F2FE`. Status colours: completed green
+  `#00E5A0`, running (planning, executing) purple `#8B5CF6`, queued and ready blue
+  `#38BDF8`, awaiting approval amber `#EAB308`, failed, denied and blocked red `#F43F5E`,
+  inactive gray. Active edges are purple. Cyan `#06B6D4` marks only the experimental
+  maturity badge.
 - Responsive: three columns on large screens. On small screens the diagram, registry and
   details stack and the page scrolls.
 

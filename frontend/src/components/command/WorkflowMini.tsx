@@ -65,7 +65,7 @@ const MiniNodeImpl: React.FC<NodeProps> = ({ data }) => {
   return (
     <div
       className="flex items-center gap-1.5 rounded-md border bg-slate-900 px-2 py-1.5 text-left"
-      style={{ width: W, borderColor: selected ? "#00E5A0" : `${color}88`, boxShadow: rt.status === "executing" || rt.status === "planning" ? `0 0 0 2px ${color}44` : undefined }}
+      style={{ width: W, borderColor: selected ? "#00F2FE" : `${color}88`, boxShadow: rt.status === "executing" || rt.status === "planning" ? `0 0 0 2px ${color}44` : undefined }}
       data-testid={`mini-node-${arch.id}`}
       data-status={rt.status}
       title={`${arch.name}: ${meta.label}${gaps ? " · evidence gaps only" : ""}`}

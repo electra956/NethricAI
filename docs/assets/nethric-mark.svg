@@ -1,6 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="96" height="96" role="img" aria-label="Nethric AI">
-  <!-- Extracted unchanged from the dashboard's NethricMark (frontend/src/App.tsx). -->
-  <rect width="32" height="32" rx="8" fill="#0d0f12" stroke="#00e5a0" stroke-opacity="0.45" />
-  <path d="M9 23V9l14 14V9" fill="none" stroke="#00e5a0" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
-  <circle cx="23" cy="9" r="2.2" fill="#7d5cff" />
+  <!-- Same as the dashboard's NethricMark (frontend/src/App.tsx), in the nethricai.com colours. -->
+  <defs>
+    <linearGradient id="nm-n" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00f2fe" />
+      <stop offset="50%" stop-color="#8b5cf6" />
+      <stop offset="100%" stop-color="#00e5a0" />
+    </linearGradient>
+  </defs>
+  <rect width="32" height="32" rx="8" fill="#0f172a" stroke="#00f2fe" stroke-opacity="0.35" />
+  <path d="M9 23V9l14 14V9" fill="none" stroke="url(#nm-n)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+  <circle cx="23" cy="9" r="2.2" fill="#00f2fe" />
 </svg>

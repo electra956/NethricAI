@@ -811,6 +811,10 @@ per-agent configuration, token usage, separate XSS/SQLi agents).
 - **Navigation:** 16 sidebar entries become 7 workspaces with tabs; no screen is removed.
 - **Status colours (D3):** running (planning, executing) is purple, queued is blue, blocked
   is red (was amber); experimental maturity moves to cyan. Icons and text labels are kept.
+- **Brand palette (owner request, 2026-12-25):** colours follow the brand site
+  `https://nethricai.com/` (`css/styles.css` `:root`): background `#030712`, primary accent
+  cyan `#00F2FE`, green `#00E5A0`, violet `#8B5CF6`, critical `#F43F5E`, warning `#EAB308`,
+  cyan → green primary buttons.
 - **Management demo (D1):** replays a recorded real isolated-lab run from a static fixture
   under a permanent "SIMULATED DEMO" banner; it never calls the API. Hand-scripted demo
   events were rejected.

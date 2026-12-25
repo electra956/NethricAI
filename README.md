@@ -10,10 +10,10 @@ An application-aware, evidence-driven, multi-agent assessment platform for **aut
 web application, API and AI application security reviews. Agents propose; a
 deterministic governance engine decides; humans confirm.
 
-[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-00E5A0?style=flat-square&labelColor=08090b)](LICENSE)
-[![Python 3.12 (backend) · 3.10+ (CLI)](https://img.shields.io/badge/python-3.12%20backend%20%C2%B7%203.10%2B%20CLI-7D5CFF?style=flat-square&labelColor=08090b)](backend/pyproject.toml)
-[![Docker Compose](https://img.shields.io/badge/deploy-Docker%20Compose-00E5A0?style=flat-square&labelColor=08090b)](cli/src/nethric_ai/assets/compose.yml)
-[![Status: release candidate 0.10.0rc1, unpublished](https://img.shields.io/badge/status-0.10.0rc1%20(unpublished)-7D5CFF?style=flat-square&labelColor=08090b)](docs/release-readiness.md)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-00F2FE?style=flat-square&labelColor=030712)](LICENSE)
+[![Python 3.12 (backend) · 3.10+ (CLI)](https://img.shields.io/badge/python-3.12%20backend%20%C2%B7%203.10%2B%20CLI-8B5CF6?style=flat-square&labelColor=030712)](backend/pyproject.toml)
+[![Docker Compose](https://img.shields.io/badge/deploy-Docker%20Compose-00F2FE?style=flat-square&labelColor=030712)](cli/src/nethric_ai/assets/compose.yml)
+[![Status: release candidate 0.10.0rc1, unpublished](https://img.shields.io/badge/status-0.10.0rc1%20(unpublished)-8B5CF6?style=flat-square&labelColor=030712)](docs/release-readiness.md)
 [![CI](https://github.com/electra956/NethricAI/actions/workflows/ci.yml/badge.svg)](.github/workflows/ci.yml)
 
 </div>

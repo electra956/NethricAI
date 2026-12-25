@@ -89,11 +89,11 @@ export type Tone = "gray" | "blue" | "violet" | "cyan" | "green" | "amber" | "re
 export const TONE_HEX: Record<Tone, string> = {
   gray: "#64748B",
   blue: "#38BDF8",
-  violet: "#7D5CFF",
-  cyan: "#22D3EE",
+  violet: "#8B5CF6",
+  cyan: "#06B6D4",
   green: "#00E5A0",
-  amber: "#F59E0B",
-  red: "#EF4444",
+  amber: "#EAB308",
+  red: "#F43F5E",
 };
 
 export const STATUS_META: Record<AgentStatus, { label: string; tone: Tone }> = {
