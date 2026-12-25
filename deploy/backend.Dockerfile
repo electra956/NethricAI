@@ -2,7 +2,7 @@
 # Production API image (Phase 9, ADR-057). Multi-stage, pinned base, non-root, no dev
 # dependencies, no compilers in the final stage. Migrations run in a separate one-shot
 # job (`migrate` service), never implicitly at API start.
-ARG PYTHON_IMAGE=python:3.12.8-slim-bookworm
+ARG PYTHON_IMAGE=python:3.12.16-slim-bookworm
 
 FROM ${PYTHON_IMAGE} AS build
 ENV UV_LINK_MODE=copy UV_COMPILE_BYTECODE=1 UV_PYTHON_DOWNLOADS=never
