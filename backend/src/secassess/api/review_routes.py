@@ -35,6 +35,8 @@ class WaveBody(_Strict):
     domains: list[SpecialistDomain] | None = None
     max_parallel: int = Field(default=4, ge=1, le=8)
     task_timeout_s: float = Field(default=10.0, gt=0, le=120)
+    # Phase 11.1: model-assisted reviews can need more wall time than the 60 s default.
+    max_seconds: float = Field(default=60.0, gt=0, le=900)
     max_candidates: int = Field(default=100, ge=0, le=500)
 
 
@@ -93,6 +95,7 @@ def register_review_routes(
             engagement_id=engagement_id, analyst=user.to_principal(), domains=body.domains,
             budget=WaveBudget(max_parallel=body.max_parallel,
                               task_timeout_s=body.task_timeout_s,
+                              max_seconds=body.max_seconds,
                               max_candidates=body.max_candidates)))
         if out.get("status") == "denied":
             raise HTTPException(status_code=409,

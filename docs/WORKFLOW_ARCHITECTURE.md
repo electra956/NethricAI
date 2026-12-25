@@ -6,10 +6,10 @@ catalog that defines the nodes and edges is
 `backend/src/secassess/workflow/catalog.py`,
 served by `GET …/workflow/architecture`.
 
-> **Agents in this release are rule-based.** No LLM inference drives planning, reviews or
-> reports. The model gateway can be configured and tested per project, but no agent calls
-> it. The orchestrator has a validated hook for model-proposed plans, and nothing is wired
-> to it.
+> **Agents are rule-based by default.** Since Phase 11.1 an administrator can assign a model
+> to a specialist review agent; it then proposes structured candidates that the independent
+> verifier re-checks (`docs/LLM_INTELLIGENCE.md`). Planning and reports stay rule-based, and
+> the orchestrator's validated hook for model-proposed plans is still not wired.
 
 ## Pipeline
 
@@ -94,7 +94,7 @@ every shipped configuration. The architecture endpoint reports the current value
 
 | Node | Code | Maturity |
 |---|---|---|
-| LLM Model Gateway | `models/gateway.py`, `models/adapters.py` | **Experimental**: configuration and connection test only; no agent calls a model |
+| LLM Model Gateway | `models/gateway.py`, `models/adapters.py` | **Experimental**: configuration, connection test, and structured calls for specialists with an assigned model (Phase 11.1) |
 | System Prompt Registry | `registries/service.py`, `orchestrator/prompt_builder.py` | Operational (digest-pinned prompt manifests) |
 | SKILL.md Registry | `skills/*/SKILL.md` via the registry | Operational (guidance only; grants no authority) |
 | Tool Registry | `policy/catalog.py`, `policy/registries.py` | Operational (capabilities start disabled) |

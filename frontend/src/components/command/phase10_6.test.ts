@@ -48,6 +48,9 @@ describe("feed classification", () => {
     expect(categoryOf(ev("verifier", "audit:finding.verified", "completed"))).toBe("verification_completed");
     expect(categoryOf(ev("report", "audit:report.generated", "completed"))).toBe("report_generated");
     expect(categoryOf(ev("rag", "audit:knowledge.retrieval", "completed"))).toBe("knowledge_retrieval");
+    expect(categoryOf(ev("specialist.session", "llm.call", "completed"))).toBe("model_call");
+    expect(categoryOf(ev("specialist.session", "llm.call", "failed"))).toBe("model_call");
+    expect(levelOf(ev("specialist.session", "llm.call", "failed"))).toBe("error");
   });
 
   it("lets outcome statuses win over kinds", () => {

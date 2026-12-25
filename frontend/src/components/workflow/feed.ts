@@ -21,6 +21,7 @@ export type FeedCategory =
   | "verification_completed"
   | "report_generated"
   | "knowledge_retrieval"
+  | "model_call"
   | "other";
 
 export const CATEGORY_LABEL: Record<FeedCategory, string> = {
@@ -37,6 +38,7 @@ export const CATEGORY_LABEL: Record<FeedCategory, string> = {
   verification_completed: "Verification completed",
   report_generated: "Report generated",
   knowledge_retrieval: "Knowledge retrieval",
+  model_call: "Model call",
   other: "Other",
 };
 
@@ -54,6 +56,8 @@ export function levelOf(e: WorkflowEvent): FeedLevel {
 /** First matching rule wins; outcome statuses (failed, denied, awaiting) take precedence. */
 export function categoryOf(e: WorkflowEvent): FeedCategory {
   const k = e.kind;
+  // Phase 11.1: sanitized model-call events (status, duration, tokens; never prompt text).
+  if (k === "llm.call") return "model_call";
   if (e.status === "failed") return "agent_failed";
   if (e.status === "denied" || e.status === "blocked") return "policy_blocked";
   if (e.status === "awaiting_approval") return "approval_requested";

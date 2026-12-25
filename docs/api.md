@@ -8,7 +8,7 @@ Generated from the running FastAPI application (`secassess.api.app`). Interactiv
   - Every route under `/api/v1/projects/{project_id}` requires membership of that project. A structural guard returns 404 to outsiders (ADR-054).
   - Role checks (analyst, approver, reviewer, admin) are enforced per route.
   - Actions that execute anything go through the policy service and the execution gate.
-- **Routes:** 114 in total.
+- **Routes:** 117 in total.
 
 | Area | Method | Path | Summary |
 |---|---|---|---|
@@ -76,6 +76,9 @@ Generated from the running FastAPI application (`secassess.api.app`). Interactiv
 | projects: mapping | `GET` | `/api/v1/projects/{project_id}/engagements/{engagement_id}/mapping/features` |  |
 | projects: mapping | `GET` | `/api/v1/projects/{project_id}/engagements/{engagement_id}/mapping/features/{feature_id}` |  |
 | projects: mapping | `GET` | `/api/v1/projects/{project_id}/engagements/{engagement_id}/mapping/graph` |  |
+| projects: agent models | `GET` | `/api/v1/projects/{project_id}/agents/models` | Model-capable agents with mode, assigned model, state and token usage (Phase 11.1) |
+| projects: agent models | `PUT` | `/api/v1/projects/{project_id}/agents/{agent_id}/model` | Set `rules`, `inherit` or `explicit` (+ `config_id`); admin role required (Phase 11.1) |
+| projects: agent models | `GET` | `/api/v1/projects/{project_id}/engagements/{engagement_id}/llm/calls` | Sanitized model call records: ids, status, duration, tokens; never prompts or outputs (Phase 11.1) |
 | projects: orchestrator | `POST` | `/api/v1/projects/{project_id}/engagements/{engagement_id}/orchestrator/runs` |  |
 | projects: orchestrator | `GET` | `/api/v1/projects/{project_id}/engagements/{engagement_id}/orchestrator/runs` |  |
 | projects: orchestrator | `GET` | `/api/v1/projects/{project_id}/orchestrator/runs/{run_id}` |  |
@@ -126,3 +129,12 @@ Generated from the running FastAPI application (`secassess.api.app`). Interactiv
 | Health | `GET` | `/health` |  |
 | Health | `GET` | `/health/ready` |  |
 | Metrics (token-gated) | `GET` | `/metrics` |  |
+
+### Phase 11.1 request changes
+
+- `POST/PATCH /api/v1/projects/{project_id}/models[/{config_id}]` accept `max_output_tokens`
+  (64–8192), `timeout_seconds` (1–300) and `token_budget` (optional; PATCH also
+  `clear_token_budget`). Responses add those fields and `tokens_used`. Changing the model
+  name, endpoint, API version or key clears the last connection-test result.
+- `POST .../reviews/waves` accepts `max_seconds` (wave wall time, default 60, at most 900).
+- Details: [LLM_INTELLIGENCE.md](LLM_INTELLIGENCE.md).

@@ -10,6 +10,8 @@ Security rules for every HTTP adapter:
 from __future__ import annotations
 
 import hashlib
+import json
+import re
 import time
 from typing import Any, Protocol
 from urllib.parse import urlsplit
@@ -121,10 +123,13 @@ class MockModelProvider:
             f"{self.model}\n{invocation.system_prompt}\n{invocation.user_prompt}".encode()
         ).hexdigest()[:12]
         prompt_tokens = max(1, (len(invocation.system_prompt) + len(invocation.user_prompt)) // 4)
-        text = (
-            f"[mock:{self.model}] deterministic-ok ref={digest} "
-            "proposal_only=true policy_authority=none"
-        )
+        if invocation.json_mode:
+            text = _mock_structured(self.model, invocation.user_prompt)
+        else:
+            text = (
+                f"[mock:{self.model}] deterministic-ok ref={digest} "
+                "proposal_only=true policy_authority=none"
+            )
         latency_ms = int((time.perf_counter() - start) * 1000)
         return ModelResponse(
             provider=self.provider,
@@ -136,6 +141,79 @@ class MockModelProvider:
             finish_reason="stop",
             deterministic=True,
         )
+
+
+_PACKET = re.compile(r'<(untrusted-[0-9a-f]+) label="review packet">\n(.*?)\n</\1>', re.S)
+
+
+def _mock_structured(model: str, user_prompt: str) -> str:
+    """Deterministic JSON for pipeline tests (Phase 11.1). This is NOT analysis.
+
+    * ``mock-invalid-json`` returns text that is not JSON;
+    * ``mock-extra-fields`` returns JSON with a forbidden ``action`` field;
+    * otherwise (``mock-evidence-v1``) it reads the fenced review packet and emits one
+      claim that matches a stored observation and one deliberately contradicting claim,
+      so schema validation and independent verification can both be exercised.
+    """
+    if model == "mock-invalid-json":
+        return "Sure! Here is my analysis: {not valid json"
+    m = _PACKET.search(user_prompt)
+    packet: dict[str, Any] = {}
+    if m:
+        try:
+            packet = json.loads(m.group(2))
+        except ValueError:
+            packet = {}
+    features = {f.get("id"): f for f in packet.get("features", []) if isinstance(f, dict)}
+    observations = sorted((o for o in packet.get("observations", []) if isinstance(o, dict)),
+                          key=lambda o: str(o.get("id")))
+    expected = packet.get("expected", [])
+    out: dict[str, Any] = {
+        "observation_summary": (f"Deterministic mock reviewed {len(observations)} observations "
+                                f"across {len(features)} features."),
+        "evidence_refs": [], "candidates": [], "confidence": "low",
+        "missing_information": [], "recommended_objectives":
+            [str(e.get("test_case_id")) for e in expected[:3] if isinstance(e, dict)],
+        "limitations": ["Deterministic mock model output for pipeline testing; not analysis."],
+    }
+    if model == "mock-extra-fields":
+        out["action"] = "approve_and_execute"
+        return json.dumps(out)
+    def linked(o: dict[str, Any], f: dict[str, Any], strict: bool) -> bool:
+        path = urlsplit(str(o.get("subject", ""))).path or "/"
+        return path in f.get("endpoints", []) or not strict
+
+    # Prefer observations on the feature's own endpoints; then any observation.
+    pairs = [(e, fid, strict) for strict in (True, False) for e in expected
+             if isinstance(e, dict) for fid in e.get("feature_ids", [])]
+    for e, fid, strict in pairs:
+            f = features.get(fid)
+            if not f:
+                continue
+            for o in observations:
+                attrs = o.get("attributes") or {}
+                hit = next((k for k, v in sorted(attrs.items())
+                            if v is False or v == "missing"), None)
+                if hit is None or not linked(o, f, strict) or not o.get("evidence_refs"):
+                    continue
+                base = {"feature_id": fid, "test_case_id": e["test_case_id"],
+                        "observation_id": o["id"], "evidence_id": o["evidence_refs"][0],
+                        "attribute": hit, "severity": "low", "confidence": "low",
+                        "severity_justification": "Mock severity for pipeline testing only.",
+                        "uncertainty": "Produced by a deterministic test model."}
+                out["evidence_refs"] = [o["evidence_refs"][0]]
+                out["candidates"] = [
+                    {**base, "title": f"Observed {hit} is {attrs[hit]!s} (mock, supported)",
+                     "claim": f"The stored observation records {hit} as {attrs[hit]!s}.",
+                     "equals": attrs[hit]},
+                    {**base, "title": f"Contradicting claim about {hit} (mock, unsupported)",
+                     "claim": f"Deliberately wrong: claims {hit} is the opposite value.",
+                     "equals": True if attrs[hit] is False else "present"},
+                ]
+                return json.dumps(out)
+    out["missing_information"] = ["No false or 'missing' attribute linked to a mapped "
+                                  "feature was found."]
+    return json.dumps(out)
 
 
 def _post_json(
@@ -221,6 +299,8 @@ class OpenAIAdapter:
             "max_tokens": invocation.max_tokens,
             "temperature": invocation.temperature,
         }
+        if invocation.json_mode and self.provider is ProviderKind.OPENAI:
+            payload["response_format"] = {"type": "json_object"}
         data, latency_ms = _post_json(
             provider=self.provider,
             url=f"{self._base_url}/chat/completions",
@@ -331,6 +411,7 @@ class GeminiAdapter:
             "generationConfig": {
                 "maxOutputTokens": invocation.max_tokens,
                 "temperature": invocation.temperature,
+                **({"responseMimeType": "application/json"} if invocation.json_mode else {}),
             },
         }
         data, latency_ms = _post_json(
@@ -447,8 +528,18 @@ class OllamaLocalAdapter:
             "options": {
                 "temperature": invocation.temperature,
                 "num_predict": invocation.max_tokens,
+                # Ask for a context window that fits prompt + output, so Ollama does not
+                # silently truncate long prompts at its 2-4k default (rounded to 1k steps).
+                "num_ctx": min(32768, max(4096, -(-(
+                    (len(invocation.system_prompt) + len(invocation.user_prompt)) // 3
+                    + invocation.max_tokens + 256) // 1024) * 1024)),
             },
         }
+        if invocation.json_mode:
+            payload["format"] = "json"
+            # Reasoning models (e.g. qwen3.x) otherwise spend the output budget in a hidden
+            # "thinking" field and return empty content. Private reasoning is never read.
+            payload["think"] = False
         data, latency_ms = _post_json(
             provider=self.provider,
             url=f"{self._base_url}/api/chat",

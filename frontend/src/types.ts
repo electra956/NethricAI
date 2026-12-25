@@ -107,6 +107,10 @@ export interface ModelConfig {
   enabled: boolean;
   last_tested_at: string | null;
   last_test_status: string | null;
+  max_output_tokens: number;
+  timeout_seconds: number;
+  token_budget: number | null;
+  tokens_used: number;
   last_test_latency_ms: number | null;
   last_test_error: string | null;
   last_test_preview: string | null;

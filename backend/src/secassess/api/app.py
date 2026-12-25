@@ -37,6 +37,7 @@ from secassess.api.auth import (
     hash_password,
     verify_password,
 )
+from secassess.api.intelligence_routes import register_intelligence_routes
 from secassess.api.knowledge_routes import register_knowledge_routes
 from secassess.api.mapping_routes import register_mapping_routes
 from secassess.api.metrics import Metrics
@@ -74,6 +75,7 @@ from secassess.contracts.engagement import (
     TargetKind,
 )
 from secassess.contracts.task import TaskStatus
+from secassess.intelligence.schemas import ModelSettings
 from secassess.models.types import PROVIDER_SPECS, ProviderKind
 from secassess.policy.scope import TargetError, check_network_boundary, parse_target
 from secassess.registries.service import RegistryAccessError
@@ -162,6 +164,7 @@ def _serialize_model_config(row: ModelConfigRow, plat: Platform) -> ModelConfigR
     if row.secret_ref_id:
         meta = plat.vault.metadata(row.secret_ref_id, project_id=row.project_id)
         hint = meta.masked_hint if meta is not None else "••••"
+    limits = ModelSettings.from_json(row.settings_json)
     return ModelConfigResponse(
         id=row.id,
         project_id=row.project_id,
@@ -180,9 +183,30 @@ def _serialize_model_config(row: ModelConfigRow, plat: Platform) -> ModelConfigR
         last_test_latency_ms=row.last_test_latency_ms,
         last_test_error=row.last_test_error,
         last_test_preview=row.last_test_preview,
+        max_output_tokens=limits.max_output_tokens,
+        timeout_seconds=limits.timeout_seconds,
+        token_budget=limits.token_budget,
+        tokens_used=plat.llm_calls.tokens(project_id=row.project_id, config_id=row.id),
         created_at=_iso(row.created_at) or "",
         updated_at=_iso(row.updated_at) or "",
     )
+
+
+def _limits_json(current: dict[str, Any] | None, max_output_tokens: int | None,
+                 timeout_seconds: float | None, token_budget: int | None, *,
+                 clear_budget: bool) -> dict[str, Any]:
+    """Merge Phase 11.1 call limits into a config's settings_json (validated)."""
+    data = dict(current or {})
+    if max_output_tokens is not None:
+        data["max_output_tokens"] = max_output_tokens
+    if timeout_seconds is not None:
+        data["timeout_seconds"] = timeout_seconds
+    if clear_budget:
+        data.pop("token_budget", None)
+    elif token_budget is not None:
+        data["token_budget"] = token_budget
+    ModelSettings.model_validate({k: v for k, v in data.items() if k in ModelSettings.model_fields})
+    return data
 
 
 def _project_response(row: ProjectRow, plat: Platform) -> ProjectResponse:
@@ -934,7 +958,8 @@ def create_app(core: Core | None = None, platform: Platform | None = None) -> Fa
             secret_ref_id=secret_ref_id,
             is_default=req.is_default,
             enabled=req.enabled,
-            settings={},
+            settings=_limits_json({}, req.max_output_tokens, req.timeout_seconds,
+                                  req.token_budget, clear_budget=False),
             created_by=user.user_id,
         )
         plat.audit_log.append(
@@ -998,6 +1023,9 @@ def create_app(core: Core | None = None, platform: Platform | None = None) -> Fa
             clear_secret=req.clear_api_key,
             is_default=req.is_default,
             enabled=req.enabled,
+            settings=_limits_json(existing.settings_json, req.max_output_tokens,
+                                  req.timeout_seconds, req.token_budget,
+                                  clear_budget=req.clear_token_budget),
         )
         if updated is None:
             raise HTTPException(status_code=404, detail="Model configuration not found")
@@ -1259,6 +1287,7 @@ def create_app(core: Core | None = None, platform: Platform | None = None) -> Fa
     register_admin_routes(app, plat, current_user, require_project)
     # Phase 10.5: live workflow visualization (events, SSE stream, pause).
     register_workflow_routes(app, plat, current_user, require_project)
+    register_intelligence_routes(app, plat, current_user, require_project)
 
     # Phase 9 (ADR-054): the project boundary is a structural guard, not a per-handler
     # convention. Every route under /projects/{project_id} first resolves this dependency,

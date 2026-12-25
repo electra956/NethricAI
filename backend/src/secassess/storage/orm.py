@@ -602,6 +602,50 @@ class WorkflowEventRow(Base):
     source: Mapped[str] = mapped_column(String(32), nullable=False)
     audit_seq: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
+class AgentModelAssignmentRow(Base):
+    """Phase 11.1: per-project, per-agent model mode (rules, project default, or a config)."""
+
+    __tablename__ = "agent_model_assignments"
+    __table_args__ = (UniqueConstraint("project_id", "agent_id", name="uq_agent_model_assignment"),)
+
+    id: Mapped[str] = mapped_column(String(128), primary_key=True)
+    project_id: Mapped[str] = mapped_column(
+        String(128), ForeignKey("projects.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    agent_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    mode: Mapped[str] = mapped_column(String(16), nullable=False)
+    config_id: Mapped[str | None] = mapped_column(
+        String(128), ForeignKey("model_configs.id", ondelete="SET NULL"), nullable=True
+    )
+    updated_by: Mapped[str] = mapped_column(String(128), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class LlmCallRow(Base):
+    """Phase 11.1: sanitized record of one model call (metadata only: no prompt, no output
+    text, no credentials). Token totals feed budget enforcement."""
+
+    __tablename__ = "llm_calls"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    project_id: Mapped[str] = mapped_column(
+        String(128), ForeignKey("projects.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    engagement_id: Mapped[str | None] = mapped_column(String(128), index=True, nullable=True)
+    agent_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    config_id: Mapped[str | None] = mapped_column(String(128), index=True, nullable=True)
+    provider: Mapped[str] = mapped_column(String(64), nullable=False)
+    model: Mapped[str] = mapped_column(String(200), nullable=False)
+    status: Mapped[str] = mapped_column(String(32), nullable=False)
+    error_kind: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    output_status: Mapped[str] = mapped_column(String(32), nullable=False)
+    duration_ms: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    prompt_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    completion_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    correlation_id: Mapped[str | None] = mapped_column(String(160), nullable=True)
+
+
 # The audit log is append-only at the database level too (ADR-048): UPDATE and DELETE on
 # audit_events abort, independent of application code.
 APPEND_ONLY_SQLITE = (

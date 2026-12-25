@@ -28,6 +28,10 @@ export const ModelSettingsView: React.FC<Props> = ({ project, onChanged }) => {
   const [apiVersion, setApiVersion] = useState("2024-10-21");
   const [apiKey, setApiKey] = useState("");
   const [isDefault, setIsDefault] = useState(true);
+  // Phase 11.1 limits applied when an agent calls this model.
+  const [maxOutput, setMaxOutput] = useState(1024);
+  const [timeoutS, setTimeoutS] = useState(60);
+  const [tokenBudget, setTokenBudget] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -74,6 +78,9 @@ export const ModelSettingsView: React.FC<Props> = ({ project, onChanged }) => {
           api_key: apiKey.trim() || null,
           is_default: isDefault,
           enabled: true,
+          max_output_tokens: maxOutput,
+          timeout_seconds: timeoutS,
+          token_budget: tokenBudget.trim() ? Number(tokenBudget) : null,
         }),
       });
       // Immediately clear write-only API key from component state.
@@ -241,6 +248,28 @@ export const ModelSettingsView: React.FC<Props> = ({ project, onChanged }) => {
             )}
           </div>
 
+          <div className="grid gap-3 sm:grid-cols-3">
+            <label className="space-y-1 text-xs text-slate-300">
+              <span>Max output tokens per call</span>
+              <input className="input" type="number" min={64} max={8192} value={maxOutput}
+                onChange={(e) => setMaxOutput(Number(e.target.value))} />
+            </label>
+            <label className="space-y-1 text-xs text-slate-300">
+              <span>Timeout (seconds)</span>
+              <input className="input" type="number" min={1} max={300} value={timeoutS}
+                onChange={(e) => setTimeoutS(Number(e.target.value))} />
+            </label>
+            <label className="space-y-1 text-xs text-slate-300">
+              <span>Token budget (optional)</span>
+              <input className="input" type="number" min={1} placeholder="no cap" value={tokenBudget}
+                onChange={(e) => setTokenBudget(e.target.value)} />
+            </label>
+          </div>
+          <p className="text-[11px] text-slate-500">
+            Applied when an agent assigned to this model calls it. The engagement's token budget
+            always applies too. Cost in currency is not estimated (no price data is stored).
+          </p>
+
           <label className="flex items-center gap-2 text-xs text-slate-300">
             <input
               type="checkbox"
@@ -308,6 +337,14 @@ export const ModelSettingsView: React.FC<Props> = ({ project, onChanged }) => {
                   </span>
                 </div>
 
+                <div className="flex flex-wrap gap-3 text-[11px] text-slate-400">
+                  <span>≤{cfg.max_output_tokens} output tokens</span>
+                  <span>timeout {cfg.timeout_seconds}s</span>
+                  <span>
+                    tokens used {cfg.tokens_used.toLocaleString()}
+                    {cfg.token_budget ? ` / ${cfg.token_budget.toLocaleString()}` : " (no cap)"}
+                  </span>
+                </div>
                 <div className="flex flex-wrap items-center gap-4 text-xs text-slate-400">
                   <span className="flex items-center gap-1.5">
                     <KeyRound className="h-3.5 w-3.5 text-slate-500" />

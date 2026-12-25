@@ -340,7 +340,7 @@ export default function App() {
               {ws === "agents" && !fullBleed && (
                 <>
                   {tabBar("agents")}
-                  {tab("agents") === "registry" && <AgentRegistry project={project} engagement={engagement} />}
+                  {tab("agents") === "registry" && <AgentRegistry project={project} engagement={engagement} isAdmin={user.roles.includes("admin")} />}
                   {tab("agents") === "runs" && <AgentControlView project={project} engagement={engagement} />}
                   {tab("agents") === "testcases" && <TestCasesView />}
                 </>
@@ -369,9 +369,9 @@ export default function App() {
                   {tab("admin") === "models" && (
                     <div className="space-y-3">
                       <div className="rounded-lg border border-slate-800 bg-slate-900/70 px-3 py-2 text-[12px] text-slate-300" role="note">
-                        Configured providers are used for <strong>connection tests only</strong>. No agent invokes a model in this release, so
-                        token consumption is <strong>not recorded</strong>. API keys are stored as secret references and never shown back,
-                        logged or placed in URLs, events or reports.
+                        A model is used only by the specialist agents an administrator assigns it to (Agents → Registry); every other
+                        agent is rule-based. Each call records status, duration and token counts, never prompts or outputs. API keys are
+                        stored as secret references and never shown back, logged or placed in URLs, events or reports.
                       </div>
                       {project ? <ModelSettingsView project={project} onChanged={() => loadProjects().catch(() => {})} /> : <NeedEngagement />}
                     </div>

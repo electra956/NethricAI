@@ -60,6 +60,10 @@ def register_workflow_routes(
                            for m in plat.models.list_for_project(project_id)],
             active_validation_enabled=plat.core.config.active_validation_enabled,
             neo4j_configured=getattr(plat.knowledge_graph, "_mirror", None) is not None,
+            agent_models={
+                r.agent_id: (f"LLM-enabled ({r.mode.value}) · {r.state.value.replace('_', ' ')}: "
+                             f"{r.reason}")
+                for r in plat.agent_models.list(project_id) if r.state.value != "rule_based"},
         )
         return architecture(facts)
 

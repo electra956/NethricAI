@@ -100,11 +100,12 @@ developers who need traceable, reviewable assessment work.
 | **Planning** | The orchestrator builds and extends a task DAG; it can *propose* follow-ups | It never authorizes: follow-ups go to policy and then to human approval |
 | **Adaptability** | It replans from observations, e.g. respects rate limits or waits for re-authentication | Within the pinned scope, budgets and kill switch |
 
-> **About LLMs in this release:** the bundled agents are **deterministic and rule-based**.
-> The model gateway (seven provider adapters, per-project configuration, connection test,
-> external-processing consent) is implemented. The orchestrator has a hook that accepts
-> model task proposals, validated against the same rules, but the shipped platform does
-> not connect a model to the agents. See [LLM providers](#llm-providers).
+> **About LLMs:** agents are **rule-based by default**. Since Phase 11.1 an administrator can
+> assign a model to any of the 11 specialist review agents. The agent still runs its rules,
+> then asks the model for structured, schema-validated analysis. Every model claim is
+> re-checked against stored evidence by the independent verifier, and only a human reviewer
+> confirms findings. The orchestrator's model hook is still not connected. See
+> [LLM providers](#llm-providers) and [docs/LLM_INTELLIGENCE.md](docs/LLM_INTELLIGENCE.md).
 
 ---
 
@@ -132,7 +133,8 @@ Legend: ✅ implemented and tested · 🧪 experimental (implemented, not exerci
 | Agent-specific system prompts | ✅ | Reviewed, digest-pinned prompts in `prompts/` |
 | Skill loading | ✅ | Reviewed `SKILL.md` files from `skills/`, recorded in prompt manifests |
 | Persistent, reviewed memory | ✅ | Private by default; recalled only after human review |
-| LLM-generated plans | 🧪 | Validated proposal hook exists; no model is connected in the shipped platform |
+| Model-assisted specialist review | 🧪 | Per-agent model assignment, structured output, budgets, sanitized telemetry; tested with mocks and a local model (`ollama / qwen3.5:2b`); every claim goes through the verifier |
+| LLM-generated plans | 🧪 | Validated proposal hook exists; no model is connected to the orchestrator |
 
 ### C. Security knowledge engine
 | Feature | Status | Notes |
@@ -507,18 +509,21 @@ SECASSESS_EMBEDDING_PROVIDER=local
 | `openai_compatible` | OpenAI-style adapter | depends on URL | Loopback URLs count as local |
 | `ollama` | `OllamaLocalAdapter` | local | |
 
-- **Where they are used:** model configurations are stored per project, and can be tested
-  from the dashboard. **In this release, no assessment agent calls a model.** The
-  orchestrator's model-proposal hook exists but is not connected by the platform.
-- **Per-agent model settings** are **not** implemented.
+- **Where they are used:** model configurations are stored per project and can be tested
+  from the dashboard. An administrator assigns a model to a specialist agent in
+  **Agents → Registry** (rules only, project default, or a specific model). Other agents
+  stay rule-based, and the orchestrator's model hook is not connected.
+- **Limits per model:** max output tokens, timeout and an optional token budget
+  (**Admin → Models**). The engagement token budget is checked before every call.
 - **Privacy:** external processing is off by default per project; credentials never enter
   prompts or logs.
 - **CLI deployments:** the internal container networks only reach external providers
   through the allow-listed egress proxy. The setup wizard therefore offers only `none`,
   `openai_compatible` or `anthropic`. A host-local Ollama is not reachable from the
   hardened containers.
-- **Cost and tokens:** model invocations are audited (`model.invoked`), and engagement
-  budgets include a token ceiling. Measured LLM token use of the bundled workflow is 0.
+- **Cost and tokens:** each call records status, duration and token counts (never prompts
+  or outputs) and is audited (`model.invoked`). No currency cost is estimated. The default
+  demo workflow uses no model; `scripts/llm_demo.py` shows a model-assisted review.
 
 ---
 
@@ -667,10 +672,10 @@ NethricAI/
 │   │   ├── storage/         SQLAlchemy models, repositories, audit sink, vault
 │   │   ├── ops/             Backup, verification, retention, audit export
 │   │   └── labs/            Simulated demo application, ground truth, demo workflow
-│   ├── alembic/             Database migrations (0001–0009)
+│   ├── alembic/             Database migrations (0001–0010)
 │   ├── evals/               Reproducible evaluation suites and thresholds
 │   ├── scripts/             demo_lab.py, ops.py and seed/demo scripts
-│   └── tests/               328 backend tests
+│   └── tests/               343 backend tests
 ├── frontend/                React + Vite + Tailwind dashboard (Command Center, workspaces, Vitest tests)
 ├── cli/                     `nethric-ai` CLI (Typer) with compose assets and tests
 ├── deploy/                  Production Dockerfiles, compose profile, nginx, e2e scripts
@@ -699,9 +704,9 @@ catalogued capabilities in `policy/`.
 | Authentication | `POST /api/v1/auth/login` → bearer token or HttpOnly cookie |
 | Authorization | Project membership (structural guard), per-route roles, policy and gate for actions |
 
-Endpoint areas (114 routes): auth, admin, policy and health, projects and members,
+Endpoint areas (117 routes): auth, admin, policy and health, projects and members,
 engagements, recon and evidence, browser workspace, mapping and coverage, test cases,
-knowledge and memory, registries, models, orchestrator, review waves and findings,
+knowledge and memory, registries, models and agent model assignment, orchestrator, review waves and findings,
 reports, audit and events. The complete list is in [docs/api.md](docs/api.md).
 
 ```bash
@@ -747,7 +752,7 @@ Nethric AI does **not** claim immunity to hallucinations or vulnerabilities. Det
 
 | What | Command | Latest measured result |
 |---|---|---|
-| Backend unit, integration, security-regression tests | `cd backend && uv run pytest` | 328 passed |
+| Backend unit, integration, security-regression tests | `cd backend && uv run pytest` | 343 passed, 1 skipped (optional live model test) |
 | Frontend unit tests and type check | `cd frontend && npm test && npx tsc --noEmit` | 33 passed · clean |
 | CLI tests (consent, ports, docs-vs-CLI) | `cd cli && uv run pytest` | 32 passed, 1 skipped |
 | End-to-end lifecycle on Docker | `bash deploy/e2e/lifecycle.sh <wheel> 0.8.0 0.10.0` | 41 passed, 0 failed ([evidence](docs/release-evidence/e2e-lifecycle-0.10.0rc1.txt)) |
@@ -777,6 +782,7 @@ been measured.
 | 10 | Global product distribution | 🟣 Release candidate 0.10.0rc1: tested locally, unpublished |
 | 10.5 | Live agentic workflow visualization | ✅ Complete |
 | 10.6 | Agentic Security Command Center and UI/UX | ✅ Complete (frontend only) |
+| 11.1 | Functional LLM intelligence layer | ✅ Complete: model-assisted specialists (proposal only) |
 | 11 | Product validation and stabilization | 🗺️ Planned |
 | 12 | Performance optimization | 🗺️ Planned |
 | 13 | Independent security assurance | 🗺️ Planned |

@@ -1,0 +1,158 @@
+{
+  "model": "ollama/qwen3.5:2b",
+  "agent": "specialist.configuration",
+  "simulated_target": "http://127.0.0.1:8765/ (isolated lab fixture)",
+  "rule_based": [
+    {
+      "title": "content-security-policy missing on Administration",
+      "state": "verified",
+      "produced_by": "agent.review.configuration",
+      "model_assisted": false,
+      "assertion": "obs_a131c9808a15\u2026 state == 'missing'",
+      "failed_checks": []
+    },
+    {
+      "title": "x-frame-options missing on Administration",
+      "state": "verified",
+      "produced_by": "agent.review.configuration",
+      "model_assisted": false,
+      "assertion": "obs_54d3ac6f763e\u2026 state == 'missing'",
+      "failed_checks": []
+    },
+    {
+      "title": "content-security-policy missing on Administration",
+      "state": "verified",
+      "produced_by": "agent.review.configuration",
+      "model_assisted": false,
+      "assertion": "obs_ceff72ab6297\u2026 state == 'missing'",
+      "failed_checks": []
+    },
+    {
+      "title": "x-frame-options missing on Administration",
+      "state": "verified",
+      "produced_by": "agent.review.configuration",
+      "model_assisted": false,
+      "assertion": "obs_bced2ceeb8ae\u2026 state == 'missing'",
+      "failed_checks": []
+    },
+    {
+      "title": "content-security-policy missing on Dashboard",
+      "state": "verified",
+      "produced_by": "agent.review.configuration",
+      "model_assisted": false,
+      "assertion": "obs_ec61f715d247\u2026 state == 'missing'",
+      "failed_checks": []
+    },
+    {
+      "title": "x-frame-options missing on Dashboard",
+      "state": "needs_more_evidence",
+      "produced_by": "agent.review.configuration",
+      "model_assisted": false,
+      "assertion": "obs_a0893157a636\u2026 state == 'missing'",
+      "failed_checks": []
+    },
+    {
+      "title": "content-security-policy missing on Login",
+      "state": "verified",
+      "produced_by": "agent.review.configuration",
+      "model_assisted": false,
+      "assertion": "obs_1b95e0e3cc99\u2026 state == 'missing'",
+      "failed_checks": []
+    },
+    {
+      "title": "x-frame-options missing on Login",
+      "state": "verified",
+      "produced_by": "agent.review.configuration",
+      "model_assisted": false,
+      "assertion": "obs_98c35ebf2efc\u2026 state == 'missing'",
+      "failed_checks": []
+    },
+    {
+      "title": "content-security-policy missing on User profile",
+      "state": "confirmed",
+      "produced_by": "agent.review.configuration",
+      "model_assisted": false,
+      "assertion": "obs_d22a54c625ee\u2026 state == 'missing'",
+      "failed_checks": []
+    },
+    {
+      "title": "x-frame-options missing on User profile",
+      "state": "verified",
+      "produced_by": "agent.review.configuration",
+      "model_assisted": false,
+      "assertion": "obs_142e20ab6752\u2026 state == 'missing'",
+      "failed_checks": []
+    }
+  ],
+  "model_assisted": {
+    "wave_task_status": "completed",
+    "wave_task_reason": null,
+    "submitted": 2,
+    "merged_into_existing": 10,
+    "seconds": 97.6,
+    "llm_call": {
+      "id": "llm_669d028a49ae4af9b119417641f8ae71",
+      "at": "2026-12-25T09:14:27.780444",
+      "engagement_id": "eng_17918aea6ee345ee810ad5f4fe1e9e6c",
+      "agent_id": "specialist.configuration",
+      "config_id": "mdl_b10ca2077e394f98ba2b4b809a889d04",
+      "provider": "ollama",
+      "model": "qwen3.5:2b",
+      "status": "ok",
+      "error_kind": null,
+      "output_status": "valid",
+      "duration_ms": 93186,
+      "prompt_tokens": 4587,
+      "completion_tokens": 1161,
+      "correlation_id": "wave_a484089b6e4345a78f6839254bed9980"
+    },
+    "new_candidates": [
+      {
+        "title": "Missing Permissions-Policy Header",
+        "state": "rejected",
+        "produced_by": "agent.review.configuration",
+        "model_assisted": true,
+        "assertion": "obs_03e5fdb9edc3\u2026 header == None",
+        "failed_checks": [
+          "assertions: obs_03e5fdb9edc3397c389f9402ec76866081f01709.header is 'permissions-policy', not None",
+          "support: severity high exceeds evidence-supported medium"
+        ]
+      },
+      {
+        "title": "Inconsistent Security Header Implementation",
+        "state": "rejected",
+        "produced_by": "agent.review.configuration",
+        "model_assisted": true,
+        "assertion": "obs_0f35e76e663d\u2026 header == 'nosniff'",
+        "failed_checks": [
+          "assertions: obs_0f35e76e663dbe91d823df661f195cdfa101bab9.header is 'x-content-type-options', not 'nosniff'"
+        ]
+      }
+    ],
+    "model_missing_information": [
+      "model: Full CSP and permissions-policy values for all missing headers (header vs body check required).",
+      "model: Confirmation of whether headers are present but not in header.",
+      "model: Evidence for /admin x-content-type-options presence (header vs body check)."
+    ]
+  },
+  "independent_verification": {
+    "verified": [],
+    "rejected": [
+      {
+        "title": "Missing Permissions-Policy Header",
+        "why": [
+          "assertions: obs_03e5fdb9edc3397c389f9402ec76866081f01709.header is 'permissions-policy', not None",
+          "support: severity high exceeds evidence-supported medium"
+        ]
+      },
+      {
+        "title": "Inconsistent Security Header Implementation",
+        "why": [
+          "assertions: obs_0f35e76e663dbe91d823df661f195cdfa101bab9.header is 'x-content-type-options', not 'nosniff'"
+        ]
+      }
+    ],
+    "confirmed_by_model": 0,
+    "note": "Candidates stay unconfirmed until independent audit and human review."
+  }
+}

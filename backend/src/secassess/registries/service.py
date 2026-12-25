@@ -118,6 +118,13 @@ class RegistryService:
                 "Phase 6 supervisor: proposes typed tasks; never authorizes.",
                 prompts_dir / "orchestrator_system.md",
             ),
+            (
+                "evidence_reviewer_system",
+                "1.0.0",
+                "Evidence Reviewer System Prompt",
+                "Phase 11.1 model-assisted specialist review: structured proposals only.",
+                prompts_dir / "evidence_reviewer_system.md",
+            ),
         ]
         for entry_id, version, name, desc, path in prompt_defs:
             if not path.is_file():
@@ -219,6 +226,28 @@ class RegistryService:
                     "can_approve": False,
                     "can_execute_directly": False,
                     "authority_source": "policy_service_only",
+                },
+            ),
+            (
+                "evidence_reviewer_agent",
+                "1.1.0",
+                "Evidence Review Assistant",
+                "Specialist evidence review; optionally model-assisted (Phase 11.1).",
+                (
+                    "Evidence Review Assistant references global_system@1.0.0, "
+                    "evidence_reviewer_system@1.0.0 and evidence-review@1.0.0.\n"
+                    "When an administrator assigns a model, it proposes structured candidates "
+                    "that the independent verifier checks. It cannot confirm findings; only an "
+                    "independent human reviewer may confirm a finding."
+                ),
+                {
+                    "system_prompts": ["global_system@1.0.0", "evidence_reviewer_system@1.0.0"],
+                    "skills": ["evidence-review@1.0.0"],
+                    "proposable_capabilities": ["evidence.review"],
+                    "can_approve": False,
+                    "can_execute_directly": False,
+                    "authority_source": "policy_service_only",
+                    "model_assisted": "optional, per-agent assignment by an administrator",
                 },
             ),
             (

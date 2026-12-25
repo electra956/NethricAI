@@ -306,10 +306,16 @@ def project_audit(ev: AuditEvent) -> list[Draft]:
                           + ", ".join(s.split("#")[0] for s in skills[:6]),
                           correlation_id=subj))
         return out
-    if a in {AuditAction.MODEL_TESTED, AuditAction.MODEL_INVOKED}:
-        what = "Connection test" if a is AuditAction.MODEL_TESTED else "Gateway call"
+    if a is AuditAction.MODEL_TESTED:
         return [_d(ev, "model_gateway", S.COMPLETED if o == "ok" else S.FAILED,
-                   f"{what} {o}", f"{what} {o} (gateway only; agents do not call models)")]
+                   f"Connection test {o}", f"Model connection test {o}")]
+    if a is AuditAction.MODEL_INVOKED:
+        agent = str(det.get("agent_id") or "")
+        if agent:  # agent calls already emit their own sanitized llm.call events
+            return [_d(ev, "model_gateway", S.COMPLETED if o == "ok" else S.FAILED,
+                       f"Agent model call {o}", f"Model call for {agent} {o}")]
+        return [_d(ev, "model_gateway", S.COMPLETED if o == "ok" else S.FAILED,
+                   f"Gateway call {o}", f"Gateway call {o}")]
     if a is AuditAction.CAPABILITY_ENABLED:
         return [_d(ev, "tools", S.COMPLETED, "Capability enabled",
                    f"Admin enabled capability {subj}")]

@@ -20,9 +20,11 @@ CAPTURE = {"records": [
 ]}
 
 
-def build_review_rig(tmp_path: Path, *, evidence: bool = True, **kw: Any) -> OrchRig:
+def build_review_rig(tmp_path: Path, *, evidence: bool = True,
+                     engagement_kw: dict[str, Any] | None = None, **kw: Any) -> OrchRig:
     rig = build(tmp_path, engagement_kw={"allowed_capabilities": frozenset(
-        {"inventory.import", "mapping.browser_snapshot", "evidence.review"})}, **kw)
+        {"inventory.import", "mapping.browser_snapshot", "evidence.review"}),
+        **(engagement_kw or {})}, **kw)
     rig.plat.core.capabilities.enable("evidence.review", rig.admin)
     rig.plat.review_waves.install(rig.admin)
     if evidence:

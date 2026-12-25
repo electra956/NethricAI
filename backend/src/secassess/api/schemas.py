@@ -148,6 +148,10 @@ class CreateModelConfigRequest(ApiModel):
     api_key: str | None = Field(default=None, max_length=2048)
     is_default: bool = False
     enabled: bool = True
+    # Phase 11.1 limits for agent calls (stored in settings_json).
+    max_output_tokens: int | None = Field(default=None, ge=64, le=8192)
+    timeout_seconds: float | None = Field(default=None, ge=1.0, le=300.0)
+    token_budget: int | None = Field(default=None, ge=1, le=100_000_000)
 
 
 class UpdateModelConfigRequest(ApiModel):
@@ -160,6 +164,11 @@ class UpdateModelConfigRequest(ApiModel):
     clear_api_key: bool = False
     is_default: bool | None = None
     enabled: bool | None = None
+    # Phase 11.1 limits for agent calls (stored in settings_json).
+    max_output_tokens: int | None = Field(default=None, ge=64, le=8192)
+    timeout_seconds: float | None = Field(default=None, ge=1.0, le=300.0)
+    token_budget: int | None = Field(default=None, ge=1, le=100_000_000)
+    clear_token_budget: bool = False
 
 
 class ModelConfigResponse(BaseModel):
@@ -182,6 +191,10 @@ class ModelConfigResponse(BaseModel):
     last_test_latency_ms: int | None
     last_test_error: str | None
     last_test_preview: str | None
+    max_output_tokens: int = 1024
+    timeout_seconds: float = 60.0
+    token_budget: int | None = None
+    tokens_used: int = 0
     created_at: str
     updated_at: str
 

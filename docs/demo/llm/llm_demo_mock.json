@@ -1,0 +1,146 @@
+{
+  "model": "mock/mock-evidence-v1",
+  "agent": "specialist.configuration",
+  "simulated_target": "http://127.0.0.1:8765/ (isolated lab fixture)",
+  "rule_based": [
+    {
+      "title": "content-security-policy missing on Administration",
+      "state": "verified",
+      "produced_by": "agent.review.configuration",
+      "model_assisted": false,
+      "assertion": "obs_9573efefcf0a\u2026 state == 'missing'",
+      "failed_checks": []
+    },
+    {
+      "title": "x-frame-options missing on Administration",
+      "state": "verified",
+      "produced_by": "agent.review.configuration",
+      "model_assisted": false,
+      "assertion": "obs_1bd0f3cf434e\u2026 state == 'missing'",
+      "failed_checks": []
+    },
+    {
+      "title": "content-security-policy missing on Administration",
+      "state": "verified",
+      "produced_by": "agent.review.configuration",
+      "model_assisted": false,
+      "assertion": "obs_ba969d74a908\u2026 state == 'missing'",
+      "failed_checks": []
+    },
+    {
+      "title": "x-frame-options missing on Administration",
+      "state": "verified",
+      "produced_by": "agent.review.configuration",
+      "model_assisted": false,
+      "assertion": "obs_1211479ea8c4\u2026 state == 'missing'",
+      "failed_checks": []
+    },
+    {
+      "title": "content-security-policy missing on Dashboard",
+      "state": "verified",
+      "produced_by": "agent.review.configuration",
+      "model_assisted": false,
+      "assertion": "obs_c2db509a6ab9\u2026 state == 'missing'",
+      "failed_checks": []
+    },
+    {
+      "title": "x-frame-options missing on Dashboard",
+      "state": "needs_more_evidence",
+      "produced_by": "agent.review.configuration",
+      "model_assisted": false,
+      "assertion": "obs_e30859bea4dd\u2026 state == 'missing'",
+      "failed_checks": []
+    },
+    {
+      "title": "content-security-policy missing on Login",
+      "state": "verified",
+      "produced_by": "agent.review.configuration",
+      "model_assisted": false,
+      "assertion": "obs_0de8fd165f4e\u2026 state == 'missing'",
+      "failed_checks": []
+    },
+    {
+      "title": "x-frame-options missing on Login",
+      "state": "verified",
+      "produced_by": "agent.review.configuration",
+      "model_assisted": false,
+      "assertion": "obs_c6c2ce7e8986\u2026 state == 'missing'",
+      "failed_checks": []
+    },
+    {
+      "title": "content-security-policy missing on User profile",
+      "state": "confirmed",
+      "produced_by": "agent.review.configuration",
+      "model_assisted": false,
+      "assertion": "obs_756fc3f79806\u2026 state == 'missing'",
+      "failed_checks": []
+    },
+    {
+      "title": "x-frame-options missing on User profile",
+      "state": "verified",
+      "produced_by": "agent.review.configuration",
+      "model_assisted": false,
+      "assertion": "obs_ba8a156fa335\u2026 state == 'missing'",
+      "failed_checks": []
+    }
+  ],
+  "model_assisted": {
+    "wave_task_status": "completed",
+    "wave_task_reason": null,
+    "submitted": 2,
+    "merged_into_existing": 10,
+    "seconds": 3.6,
+    "llm_call": {
+      "id": "llm_5554519a31a64f88b927b1cb83b0d332",
+      "at": "2026-12-25T09:31:00.894960",
+      "engagement_id": "eng_684ea6a520cc4938ad5a41c007b8575f",
+      "agent_id": "specialist.configuration",
+      "config_id": "mdl_fc126749c9b948609b00ca48da8f12a1",
+      "provider": "mock",
+      "model": "mock-evidence-v1",
+      "status": "ok",
+      "error_kind": null,
+      "output_status": "valid",
+      "duration_ms": 0,
+      "prompt_tokens": 3250,
+      "completion_tokens": 355,
+      "correlation_id": "wave_bd00f38793f64f01a5796842a98d71b4"
+    },
+    "new_candidates": [
+      {
+        "title": "Observed state is missing (mock, supported)",
+        "state": "verified",
+        "produced_by": "agent.review.configuration",
+        "model_assisted": true,
+        "assertion": "obs_0350d771312f\u2026 state == 'missing'",
+        "failed_checks": []
+      },
+      {
+        "title": "Contradicting claim about state (mock, unsupported)",
+        "state": "rejected",
+        "produced_by": "agent.review.configuration",
+        "model_assisted": true,
+        "assertion": "obs_0350d771312f\u2026 state == 'present'",
+        "failed_checks": [
+          "assertions: obs_0350d771312f020b346a83560171b502828a494f.state is 'missing', not 'present'"
+        ]
+      }
+    ],
+    "model_missing_information": []
+  },
+  "independent_verification": {
+    "verified": [
+      "Observed state is missing (mock, supported)"
+    ],
+    "rejected": [
+      {
+        "title": "Contradicting claim about state (mock, unsupported)",
+        "why": [
+          "assertions: obs_0350d771312f020b346a83560171b502828a494f.state is 'missing', not 'present'"
+        ]
+      }
+    ],
+    "confirmed_by_model": 0,
+    "note": "Candidates stay unconfirmed until independent audit and human review."
+  }
+}

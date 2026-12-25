@@ -50,7 +50,7 @@ export const FindingsView: React.FC<{ project: Project | null; engagement: Engag
     setWaveBusy(true);
     setErr(null);
     try {
-      await apiFetch(`${base}/reviews/waves`, { method: "POST", body: JSON.stringify({ max_parallel: 4 }) });
+      await apiFetch(`${base}/reviews/waves`, { method: "POST", body: JSON.stringify({ max_parallel: 4, task_timeout_s: 120, max_seconds: 600 }) });
       list.reload();
     } catch (e) {
       setErr(errMsg(e));

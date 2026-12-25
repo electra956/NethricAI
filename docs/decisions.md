@@ -822,3 +822,35 @@ per-agent configuration, token usage, separate XSS/SQLi agents).
   The backend remains the authority.
 **Consequences:** the demo fixture (436 KB) must be re-recorded if the event contract
 changes; the registry stays read-only until the backend has per-agent configuration.
+
+
+## ADR-065: Phase 11.1 LLM intelligence layer: model-assisted specialists, proposal only
+**Status:** accepted (Phase 11.1 brief, 2026-12-25).
+**Context:** the gateway, adapters, prompt boundary and prompt builder existed, but no agent
+called a model. The brief asks for a reusable structured model interface, optional per-agent
+models, validated output, budgets and sanitized telemetry, without letting a model authorize,
+confirm findings or change scope.
+**Decision:**
+- **Scope:** only the 11 specialist reviewers can use a model in this phase. A
+  `ModelAssistedSpecialist` wraps each rule-based specialist: rules always run; a model
+  adds candidates only through the existing `RawCandidate` contract, each with one
+  machine-checkable assertion, and the independent verifier re-reads the stored observation.
+- **No new capability:** model-assisted review runs inside the approved `evidence.review`
+  action (policy + execution gate), sends no traffic to targets and executes no tools.
+  The explicit enable step is an administrator's per-agent assignment (default: rules).
+- **Own adapters, not LangChain chat models:** the existing adapters already enforce the
+  security rules (headers-only keys, no redirects, redacted errors, egress allow-list).
+  Adding LangChain chat models would duplicate that surface. LangSmith export stays opt-in.
+- **Budgets:** model calls charge an estimate (prompt/4 + max output tokens) to the policy
+  ledger and are checked against durable call records, so the engagement token budget holds
+  across restarts. A per-configuration token budget is optional. No currency cost estimate.
+- **Data handling:** external providers need project consent, engagement consent and the
+  provider on the engagement's allow-list. Local providers need none.
+- **Telemetry:** call metadata only (`llm_calls`, `llm.call` workflow events, `model.invoked`
+  audit). Prompts, outputs, private reasoning and credentials are never stored or exported.
+- **Supporting changes:** a connection-relevant config change clears its test result;
+  connection tests use the configured timeout; Ollama structured calls send `think: false`
+  and a sized `num_ctx`; review waves accept `max_seconds` (≤ 900, the existing ceiling).
+**Consequences:** migration `0010`; a new reviewed prompt `evidence_reviewer_system@1.0.0`
+and agent definition `evidence_reviewer_agent@1.1.0`; model output quality is not claimed.
+In the recorded real-model run, the verifier rejected every model claim.

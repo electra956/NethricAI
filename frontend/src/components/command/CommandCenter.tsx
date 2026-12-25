@@ -238,7 +238,7 @@ export const CommandCenter: React.FC<{
               <div className="flex h-[28rem] items-center justify-center text-xs text-slate-400" role="status">Loading workflow…</div>
             )}
             <p className="mt-1.5 text-[10px] text-slate-500">
-              Edges animate only when a recorded event moves work between nodes. Agents run deterministic rules; no agent calls a language model in this release.
+              Edges animate only when a recorded event moves work between nodes. Agents run fixed rules; specialists an administrator assigns a model to also propose model-assisted candidates, which the verifier re-checks.
             </p>
           </Card>
 
@@ -456,7 +456,7 @@ const ModelSummary: React.FC<{ models: ModelConfig[] | null; demo: boolean; go: 
         ))}
       </ul>
     )}
-    <p className="text-[10px] text-slate-500">Configured providers are used for connection tests only; agents do not invoke a model.</p>
+    <p className="text-[10px] text-slate-500">Models are used only by specialists assigned to them (Agents → Registry); model claims are re-checked by the verifier.</p>
     {!demo && <button type="button" className="text-[11px] text-cyan-300 hover:underline" onClick={() => go("admin:models")}>Model settings</button>}
   </div>
 );
@@ -583,7 +583,10 @@ const RunControl: React.FC<{
           ))}
         </div>
         <button type="button" className="btn-secondary mt-2 !py-1.5 text-xs" disabled={busy || disabled || domains.length === 0}
-          onClick={() => call(`${engBase}/reviews/waves`, { domains, max_parallel: 4 }, "Review wave finished. Candidates need independent audit and human review.")}>
+          onClick={() => call(`${engBase}/reviews/waves`,
+            // Model-assisted agents (Phase 11.1) need more time than rule-based ones.
+            { domains, max_parallel: 4, task_timeout_s: 120, max_seconds: 600 },
+            "Review wave finished. Candidates need independent audit and human review.")}>
           <Play className="h-3.5 w-3.5" /> Run specialist review ({domains.length})
         </button>
       </div>

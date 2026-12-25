@@ -21,6 +21,9 @@ from secassess.contracts.common import Principal, PrincipalKind, Role
 from secassess.contracts.engagement import EngagementStatus, Environment
 from secassess.coverage.catalog_loader import baseline_catalog
 from secassess.coverage.service import CoverageService
+from secassess.intelligence.assignments import AgentModelService
+from secassess.intelligence.client import LlmCallStore, StructuredModelClient
+from secassess.intelligence.specialist import wrap_agents
 from secassess.knowledge.embeddings import EmbeddingAdapter, HashingEmbedder
 from secassess.knowledge.graph import KnowledgeGraph
 from secassess.knowledge.grounding import GroundingService
@@ -38,6 +41,7 @@ from secassess.recon.recorder import ObservationRecorder
 from secassess.registries.service import RegistryService
 from secassess.reporting.service import ReportService
 from secassess.review.findings import FindingService
+from secassess.review.specialists import DEFAULT_AGENTS
 from secassess.review.waves import PacketBuilder, ReviewWaveRunner
 from secassess.security import egress
 from secassess.security.deployment import DeploymentSettings, ProductionConfigError
@@ -155,6 +159,9 @@ class Platform:
     review_waves: ReviewWaveRunner
     reports: ReportService
     workflow_events: WorkflowEventStore
+    agent_models: AgentModelService
+    llm_calls: LlmCallStore
+    llm: StructuredModelClient
     deployment: DeploymentSettings
     login_throttle: LoginThrottle
     browser_driver_factory: Callable[[], BrowserDriver] | None = None
@@ -318,11 +325,19 @@ def build_platform(
     findings = FindingService(db=db, audit=audit_log, evidence=core.evidence,
                               observations=observations, mapping=mapping,
                               engagements=core.engagements)
+    # Phase 11.1: specialists stay rule-based unless an administrator assigns a model.
+    agent_models = AgentModelService(db)
+    llm_calls = LlmCallStore(db)
+    llm = StructuredModelClient(gateway=model_gateway, calls=llm_calls, core=core,
+                                audit=audit_log, project_external_ok=_external_ok,
+                                events=workflow_events.emit)
     review_waves = ReviewWaveRunner(
         core=core, findings=findings, audit=audit_log,
         packets=PacketBuilder(mapping=mapping, observations=observations,
                               evidence=core.evidence, grounding=grounding,
                               prompts=prompt_builder),
+        agents=wrap_agents(DEFAULT_AGENTS, assignments=agent_models, client=llm,
+                           prompts=prompt_builder),
         events=workflow_events.emit)
 
     return Platform(
@@ -364,6 +379,9 @@ def build_platform(
                               evidence=core.evidence, registries=registries,
                               engagements=engagements, projects=projects),
         workflow_events=workflow_events,
+        agent_models=agent_models,
+        llm_calls=llm_calls,
+        llm=llm,
         deployment=deployment,
         login_throttle=LoginThrottle(deployment.login_max_failures,
                                      deployment.login_window_seconds),

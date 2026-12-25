@@ -135,11 +135,11 @@ The project and assessment selectors and a **New assessment** button sit in the 
 
 | Brief asks for | Backend reality | UI treatment |
 |---|---|---|
-| Agents that call an LLM; per-agent model choice | No agent calls a model; the gateway only runs connection tests | "Rules · no model"; no per-agent model picker |
+| Agents that call an LLM; per-agent model choice | Phase 11.1: specialists can use an assigned model (`docs/LLM_INTELLIGENCE.md`); other agents are rule-based | Model state and admin assignment per specialist in Agents › Registry |
 | XSS Review and SQL Injection Review agents | No separate agents: XSS checks are in Client-side Input; SQLi is in Server-side Input (evidence gaps only) | Shown as **categories** of those agents |
 | Server-side, file handling, business logic, AI agents | Evidence-gap reviewers that never propose findings | "Evidence gaps only" badge |
 | Per-agent enable/disable, prompt binding | Capabilities are enabled by an admin; prompt bindings exist for 3 agent definitions | Read-only state; "Not bound" elsewhere |
-| Token consumption | Not persisted or exposed | "Not recorded" |
+| Token consumption | Phase 11.1: recorded per model call and per configuration | Tokens used per agent (Registry) and per configuration (Admin › Models) |
 | Severity filter on the feed | Workflow events carry no severity | Filter by **level** derived from status, labelled as such |
 | Agent "scheduled" events | No queued/scheduled event exists | "Agent scheduled" maps to review-wave and plan events |
 | Execution history per agent | No per-agent endpoint | Derived from the agent's own workflow events |

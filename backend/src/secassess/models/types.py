@@ -65,6 +65,8 @@ PROVIDER_SPECS: dict[ProviderKind, ProviderSpec] = {
         sample_models=(
             "mock-recon-v1",
             "mock-evidence-v1",
+            "mock-invalid-json",
+            "mock-extra-fields",
             "mock-fail-auth",
             "mock-fail-timeout",
             "mock-fail-rate-limit",
@@ -153,6 +155,9 @@ class ModelInvocation:
     temperature: float = 0.0
     timeout_seconds: float = 20.0
     metadata: dict[str, str] = field(default_factory=dict)
+    # Ask the provider for a JSON object where it supports that (Ollama, OpenAI, Gemini).
+    # Output is still validated against a schema by the caller; this is only a hint.
+    json_mode: bool = False
 
 
 @dataclass(frozen=True)

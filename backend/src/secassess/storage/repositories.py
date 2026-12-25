@@ -533,6 +533,15 @@ class ModelConfigRepository:
                 row.enabled = enabled
             if settings is not None:
                 row.settings_json = settings
+            # Phase 11.1: a connection-relevant change invalidates the last test result, so
+            # an agent never shows "connected" for a configuration that was not tested.
+            if (model_name is not None or clear_base_url or base_url is not None
+                    or api_version is not None or clear_secret or secret_ref_id is not None):
+                row.last_tested_at = None
+                row.last_test_status = None
+                row.last_test_latency_ms = None
+                row.last_test_error = None
+                row.last_test_preview = None
             row.updated_at = utcnow()
             return row
 

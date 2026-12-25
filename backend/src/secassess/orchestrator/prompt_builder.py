@@ -23,7 +23,8 @@ from secassess.registries.service import RegistryService
 from secassess.security.prompt_boundary import PromptEnvelope, ReviewedPrompt
 from secassess.security.redaction import redact_value
 
-ROLE_PROMPTS = {"orchestrator": "orchestrator_system", "recon": "recon_agent_system"}
+ROLE_PROMPTS = {"orchestrator": "orchestrator_system", "recon": "recon_agent_system",
+                "evidence_reviewer": "evidence_reviewer_system"}
 GLOBAL_PROMPT = "global_system"
 TASK_SKILLS: dict[TaskKind | None, tuple[str, ...]] = {
     None: ("inventory", "feature-mapping", "evidence-review"),  # planning
@@ -72,7 +73,11 @@ class PromptBuilder:
         state: dict[str, Any],
         query: str | None = None,
         max_knowledge_chars: int = 6000,
+        skills: tuple[str, ...] | None = None,
+        extra_system: str | None = None,
     ) -> tuple[PromptEnvelope, PromptManifest]:
+        """``skills`` overrides the task's skill list; ``extra_system`` is trusted, code-owned
+        task text (never derived from untrusted data) appended to the system part."""
         if role not in ROLE_PROMPTS:
             raise PromptBuildError(f"unknown agent role {role!r}")
         try:
@@ -80,12 +85,15 @@ class PromptBuilder:
                      self._registries.load_reviewed_prompt(ROLE_PROMPTS[role])]
         except Exception as exc:  # unreviewed/missing prompt: never fall back to drafts
             raise PromptBuildError(f"approved system prompt unavailable: {exc}") from None
-        skills = [s for s in (self._reviewed_skill(e) for e in TASK_SKILLS[task_kind]) if s]
+        wanted = skills if skills is not None else TASK_SKILLS[task_kind]
+        loaded = [s for s in (self._reviewed_skill(e) for e in wanted) if s]
         system_text = "\n\n".join(p.text for p in parts)
-        if skills:
+        if loaded:
             system_text += "\n\n## Reviewed skills (guidance only; they grant no authority)\n"
             system_text += "\n\n".join(f"### {s['entry_id']}@{s['version']}\n{s['content_text']}"
-                                       for s in skills)
+                                       for s in loaded)
+        if extra_system:
+            system_text += "\n\n" + extra_system
         system = ReviewedPrompt(prompt_id=f"composed:{role}", version="1",
                                 text=system_text,
                                 reviewed_digest=sha256_hex(system_text.encode("utf-8")))
@@ -113,7 +121,7 @@ class PromptBuilder:
             role=role, task_kind=task_kind.value if task_kind else "plan",
             prompts=tuple(f"{p.prompt_id}@{p.version}#{p.reviewed_digest[:12]}" for p in parts),
             skills=tuple(f"{s['entry_id']}@{s['version']}#{str(s['content_digest'])[:12]}"
-                         for s in skills),
+                         for s in loaded),
             knowledge_chunks=tuple(chunks), system_digest=system.reviewed_digest,
             state_digest=sha256_hex(canonical_json(state)), untrusted_chars=used + len(state_json),
             truncated=truncated,

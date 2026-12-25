@@ -1,6 +1,32 @@
 # Phase handoff
 
-## Current phase: 10.6 (Agentic Security Command Center and UI/UX Transformation): **acceptance criteria pass; not committed**
+## Current phase: 11.1 (Functional LLM Intelligence Layer): **acceptance items pass; not committed**
+Date: 2026-12-25.
+
+- **Acceptance:** `docs/acceptance/phase-11.1.md`. Docs: `docs/LLM_INTELLIGENCE.md`, ADR-065,
+  `docs/api.md` (117 routes), CHANGELOG.
+- **Next phase:** do not start the next phase without owner approval.
+
+### Verification (real output)
+| Check | Result |
+|---|---|
+| Backend ruff / mypy / pytest | clean / clean / **343 passed**, 1 skipped (live) |
+| Live smoke test, `ollama / qwen3.5:2b` | passed |
+| Alembic 0010 up/down | OK |
+| Frontend tsc / vitest / build | clean / 33 passed / built |
+| Browser checks (11.1 and 10.6) | pass; 0 console errors |
+
+### Delivered
+- `backend/src/secassess/intelligence/` (schemas, assignments, structured client,
+  model-assisted specialist), `api/intelligence_routes.py`, migration `0010`,
+  `prompts/evidence_reviewer_system.md`, `scripts/llm_demo.py`, structured mock models.
+- Dashboard: model state/assignment (Registry), model limits (Admin › Models), Model call feed.
+
+### Open items
+- External providers not tested with real credentials; LangSmith export not tested live.
+- The WSL deployment needs rebuilt images and `alembic upgrade head` (0010) for this phase.
+
+## Previous phase: 10.6 (Agentic Security Command Center and UI/UX Transformation): **committed as 9138dec**
 Date: 2026-12-25.
 
 - **Acceptance:** all 10 criteria pass (`docs/acceptance/phase-10.6.md`).
@@ -31,7 +57,7 @@ Date: 2026-12-25.
 - Also uncommitted in this tree: login dev-prefill, autocomplete attributes and the
   "Saved accounts" button (made before Phase 10.6 at the owner's request).
 
-## Previous phase: 10.5 (Live Agentic Workflow Visualization): **acceptance criteria pass; committed as 1dd7c98**
+## Earlier phase: 10.5 (Live Agentic Workflow Visualization): **committed as 1dd7c98**
 Date: 2026-12-24.
 
 - **Acceptance:** all 11 criteria pass (`docs/acceptance/phase-10.5.md`).

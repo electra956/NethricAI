@@ -16,7 +16,7 @@ from typing import Any
 from secassess.contracts.assessment import SpecialistDomain
 from secassess.contracts.workflow import Maturity
 
-RULE_BASED = "Not connected: rule-based logic (no LLM inference in 0.10.0rc1)"
+RULE_BASED = "Not connected: rule-based logic (no model assigned)"
 
 
 @dataclass(frozen=True)
@@ -122,8 +122,8 @@ SUPPORT: tuple[NodeSpec, ...] = (
              ("backend/src/secassess/models/gateway.py",
               "backend/src/secassess/models/adapters.py"),
              maturity=Maturity.EXPERIMENTAL,
-             maturity_note="Configuration and connection test only. No agent calls a model in "
-                           "this release."),
+             maturity_note="Configuration, connection test, and structured calls for "
+                           "specialist agents an administrator assigns a model to (Phase 11.1)."),
     NodeSpec("prompts", "System Prompt Registry", "support", "scroll",
              "Reviewed, digest-pinned prompts composed into prompt manifests per task.",
              ("backend/src/secassess/registries/service.py",
@@ -238,6 +238,8 @@ class RuntimeFacts:
     model_configs: list[dict[str, str]]  # provider/model_name only, never keys
     active_validation_enabled: bool
     neo4j_configured: bool
+    # Phase 11.1: node id -> model state text for model-capable agents (never keys).
+    agent_models: dict[str, str] = field(default_factory=dict)
 
 
 def architecture(facts: RuntimeFacts) -> dict[str, Any]:
@@ -253,7 +255,7 @@ def architecture(facts: RuntimeFacts) -> dict[str, Any]:
             maturity = Maturity.DISABLED
             note = ("Capability not enabled by an admin: " + ", ".join(disabled_caps)
                     + (f". {note}" if note else ""))
-        model = n.model
+        model = facts.agent_models.get(n.id, n.model)
         if n.id == "model_gateway":
             model = ("; ".join(f"{m['provider']} / {m['model_name']}"
                                for m in facts.model_configs[:3])
@@ -279,8 +281,10 @@ def architecture(facts: RuntimeFacts) -> dict[str, Any]:
                     "active validation explicitly enabled; it is off in every shipped config.",
         },
         "notes": [
-            "Agents are rule-based in this release: no LLM inference drives planning, "
-            "reviews or reports.",
+            ("Specialist agents with an assigned model propose structured candidates that the "
+             "independent verifier checks; all other agents are rule-based."
+             if any(not v.startswith("Not connected") for v in facts.agent_models.values())
+             else "Agents are rule-based: no model is assigned to any agent in this project."),
             "Specialist candidates are unconfirmed until independent audit and human review.",
         ],
     }

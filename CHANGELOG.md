@@ -3,6 +3,26 @@
 All notable changes. Versions follow semantic versioning while in 0.x: minor versions
 may change behaviour; every schema change ships with a migration and a downgrade.
 
+## [Phase 11.1] - unreleased (on top of 0.10.0rc1)
+### Added
+- LLM intelligence layer (ADR-065): optional per-agent model assignment for the 11 specialist
+  reviewers (rules, project default or a specific model), a structured model client with JSON
+  schema validation, consent checks, token budgets and sanitized telemetry, and
+  model-assisted specialists whose claims go through the independent verifier.
+- API: `GET/PUT .../agents/models`, `.../agents/{agent_id}/model`, `GET .../llm/calls`;
+  model configs gain `max_output_tokens`, `timeout_seconds`, `token_budget`, `tokens_used`;
+  review waves accept `max_seconds`.
+- Migration `0010` (`agent_model_assignments`, `llm_calls`); reviewed prompt
+  `evidence_reviewer_system@1.0.0`; agent definition `evidence_reviewer_agent@1.1.0`.
+- Dashboard: model state and admin assignment in Agents › Registry, model limits in
+  Admin › Models, "Model call" feed category.
+- `scripts/llm_demo.py`: rule-based vs model-assisted vs verification demonstration;
+  structured mock models (`mock-evidence-v1`, `mock-invalid-json`, `mock-extra-fields`).
+### Changed
+- Changing a model configuration's name, endpoint, API version or key clears its test result.
+- Connection tests use the configuration's timeout (default 15 s).
+- Ollama structured calls send `format: json`, `think: false` and a sized context window.
+
 ## [Phase 10.6] - unreleased (on top of 0.10.0rc1)
 ### Added
 - Command Center home: assessment journey from recorded data, compact live agent workflow,

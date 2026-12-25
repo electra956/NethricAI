@@ -74,6 +74,9 @@ class ModelGateway:
         external_processing_allowed: bool,
         max_tokens: int = 256,
         temperature: float = 0.0,
+        timeout_seconds: float = 20.0,
+        json_mode: bool = False,
+        audit_details: dict[str, object] | None = None,
     ) -> ModelResponse:
         provider = self._check_egress(
             config, external_processing_allowed=external_processing_allowed
@@ -94,6 +97,8 @@ class ModelGateway:
                 user_prompt=user_text,
                 max_tokens=max_tokens,
                 temperature=temperature,
+                timeout_seconds=timeout_seconds,
+                json_mode=json_mode,
             )
         )
         self._audit.append(
@@ -111,6 +116,9 @@ class ModelGateway:
                 "system_prompt_id": envelope.system.prompt_id,
                 "system_prompt_version": envelope.system.version,
                 "system_prompt_digest": envelope.system.reviewed_digest,
+                "prompt_tokens": response.prompt_tokens,
+                "completion_tokens": response.completion_tokens,
+                **(audit_details or {}),
             },
         )
         return response
@@ -144,7 +152,7 @@ class ModelGateway:
                     user_prompt="Reply with 'ok' and confirm no tools were executed.",
                     max_tokens=32,
                     temperature=0.0,
-                    timeout_seconds=15.0,
+                    timeout_seconds=_test_timeout(config),
                 )
             )
             preview = redact_text(resp.text)[0][:240]
@@ -194,3 +202,13 @@ class ModelGateway:
             },
         )
         return outcome
+
+
+def _test_timeout(config: ModelConfigRow) -> float:
+    """Connection tests use the configuration's timeout (Phase 11.1), so a local model that
+    needs time to load is not reported as unreachable. Default 15 s; bounded 1-300 s."""
+    raw = (config.settings_json or {}).get("timeout_seconds")
+    try:
+        return min(300.0, max(1.0, float(raw))) if raw is not None else 15.0
+    except (TypeError, ValueError):
+        return 15.0
