@@ -30,6 +30,7 @@ deploy/.env.production
 deploy/secrets/
 # Templates with placeholders only (never real values)
 !.env.example
+!frontend/.env.development.example
 !deploy/.env.production.example
 
 # Phase 10: build outputs
